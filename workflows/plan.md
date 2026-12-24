@@ -92,9 +92,9 @@ python scripts/batch_generate_zwo.py --input {week_json} --output-dir "<ZWIFT_WO
 ```
 
 **Step 8:** Save plan summary to Obsidian vault:
-- Write to: `{vault}/cycling-fitness-coach/training-plans/YYYY-MM {Plan Name}.md`
+- Write to: `{vault}/🚴🏼cycling-fitness-coach/training-plans/YYYY-MM {Plan Name}.md`
 - Include: plan overview, block structure table, Week 1 schedule, PMC baseline, peak power baseline
-- Open in Obsidian: `obsidian open path="cycling-fitness-coach/training-plans/YYYY-MM {Plan Name}.md"`
+- Open in Obsidian: `obsidian open path="🚴🏼cycling-fitness-coach/training-plans/YYYY-MM {Plan Name}.md"`
 
 **Step 9:** Present plan summary for user approval:
 ```
@@ -156,7 +156,7 @@ Use the 21-day window: the latest 7 training days keep a full baseline AND the 1
 
 **Step 3c (recommended):** Aggregate RPE trends from Obsidian workout reviews:
 ```bash
-python scripts/rpe_trend.py --vault-path "<CYCLING_VAULT_PATH>/cycling-fitness-coach/workout-reviews" --weeks 2 -o rpe_trend.json
+python scripts/rpe_trend.py --vault-path "<CYCLING_VAULT_PATH>/workout-reviews" --weeks 2 -o rpe_trend.json
 ```
 Returns per-session-type 2-week-vs-prior-2-week RPE deltas at constant IF. Detects functional overreaching earlier than PMC/TSB (which is RPE-blind). If `overall_flag: rising_rpe_at_constant_if`, escalate per `references/weekly_adaptation.md` → RPE Trend Escalation. Skip silently if no Obsidian reviews exist yet (script returns `error` field).
 
@@ -164,7 +164,7 @@ Returns per-session-type 2-week-vs-prior-2-week RPE deltas at constant IF. Detec
 
 **Step 3d (recommended):** Reconcile open predictions (W5 validation loop):
 ```bash
-python scripts/prediction_tracker.py --mode reconcile --vault-path "<CYCLING_VAULT_PATH>/cycling-fitness-coach/workout-reviews" -o prediction_report.json
+python scripts/prediction_tracker.py --mode reconcile --vault-path "<CYCLING_VAULT_PATH>/workout-reviews" -o prediction_report.json
 ```
 Matches this week's completed workout reviews to their logged RPE-at-IF predictions, fills in the deltas, and returns per-model `rpe_trigger` / `ftp_trigger` status. Skip silently if `plans/prediction_ledger.jsonl` does not exist yet (no predictions logged). Feeds the Forecast Accuracy block in Step 5.
 
@@ -274,9 +274,9 @@ For each recommendation, explain (Coaching Process Rule 3):
 
 This is **default-on** for the Weekly Review workflow — write happens immediately after presenting the review in Step 5, without waiting for the adaptation-approval step. Rationale: the review captures what *happened* (planned vs actual, PMC, RPE trends, wellness flags) regardless of whether the athlete ends up accepting the proposed adaptations. Skipping the write loses the historical trail.
 
-- Write path: `{vault}/cycling-fitness-coach/weekly-reviews/YYYY Week N Review.md`
+- Write path: `{vault}/🚴🏼cycling-fitness-coach/weekly-reviews/YYYY Week N Review.md`
 - Frontmatter: see `references/obsidian_templates.md` → weekly-review template
-- Open in Obsidian: `obsidian open path="cycling-fitness-coach/weekly-reviews/YYYY Week N Review.md"`
+- Open in Obsidian: `obsidian open path="🚴🏼cycling-fitness-coach/weekly-reviews/YYYY Week N Review.md"`
 - **Opt-out**: only skip if the athlete explicitly says "don't save", "skip note", or similar. Briefly mention the save in your Step 5 response so they have the chance: e.g., *"Saving this review to Obsidian — say 'skip note' if you'd rather not."*
 
 **Step 7:** Wait for user approval on the adaptation proposal.

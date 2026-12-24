@@ -129,20 +129,20 @@ Pure-Python ASCII sparkline (no matplotlib). Used by the Weekly Review workflow 
 ## RPE Trend Aggregator
 ```bash
 # Scan Obsidian workout reviews and detect rising-RPE-at-constant-IF (overreaching signal)
-python scripts/rpe_trend.py --vault-path "<CYCLING_VAULT_PATH>/cycling-fitness-coach/workout-reviews" --weeks 2 -o rpe_trend.json
+python scripts/rpe_trend.py --vault-path "<CYCLING_VAULT_PATH>/workout-reviews" --weeks 2 -o rpe_trend.json
 ```
 Reads YAML frontmatter from each `.md`, extracts `(date, session_type, if, rpe)`, compares last `--weeks` weeks to the prior `--weeks` weeks per session type. Flags `rising_rpe_at_constant_if` when ΔRPE ≥ 1.0 with ΔIF within ±0.03. Used by the Weekly Review workflow. Returns `error` field if no usable reviews found (silent skip in workflow).
 
 ## Prediction Tracker (W5 validation loop)
 ```bash
 # Seed the athlete forecasting model from existing Obsidian reviews (one-time)
-python scripts/prediction_tracker.py --mode seed-baseline --vault-path "<CYCLING_VAULT_PATH>/cycling-fitness-coach/workout-reviews"
+python scripts/prediction_tracker.py --mode seed-baseline --vault-path "<CYCLING_VAULT_PATH>/workout-reviews"
 # Log a per-session forecast (rpe_at_if) — --session-date is required (YYYY-MM-DD)
 python scripts/prediction_tracker.py --mode predict --type rpe_at_if --if 0.84 --slot morning --session-date 2026-06-02 --session-type Threshold
 # Log a per-block FTP-gain forecast
 python scripts/prediction_tracker.py --mode predict --type ftp_gain --start-ftp 188 --block-label "FTP Builder, 4wk" --block-end 2026-06-28
 # Reconcile open predictions against actuals; emits recalibration flags
-python scripts/prediction_tracker.py --mode reconcile --vault-path "<CYCLING_VAULT_PATH>/cycling-fitness-coach/workout-reviews" -o prediction_report.json
+python scripts/prediction_tracker.py --mode reconcile --vault-path "<CYCLING_VAULT_PATH>/workout-reviews" -o prediction_report.json
 # FTP-gain reconcile (after a test): only closes forecasts whose block end is within ±14 days of the test date
 python scripts/prediction_tracker.py --mode reconcile --new-ftp 194 --ftp-test-date 2026-06-28
 ```

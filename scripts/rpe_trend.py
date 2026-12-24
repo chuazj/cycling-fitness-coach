@@ -287,7 +287,7 @@ def build_parser():
     )
     p.add_argument("--vault-path", required=True,
                    help="Path to Obsidian workout-reviews directory "
-                        "(typically <CYCLING_VAULT_PATH>/cycling-fitness-coach/workout-reviews/)")
+                        "(typically <CYCLING_VAULT_PATH>/workout-reviews/)")
     p.add_argument("--weeks", type=int, default=2,
                    help="Window size in weeks (compares last N weeks vs prior N weeks; default: 2)")
     p.add_argument("-o", "--output",

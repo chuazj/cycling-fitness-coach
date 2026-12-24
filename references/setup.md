@@ -43,7 +43,7 @@ Workout analyses, training plans, and weekly reviews are saved to the Obsidian v
 
 ### Vault Location
 
-Claude reads `CYCLING_VAULT_PATH` for your Obsidian vault subfolder for cycling notes (e.g., `<vault>/cycling-fitness-coach/`). If unset, Claude will prompt for the path before writing notes.
+Claude reads `CYCLING_VAULT_PATH` for your Obsidian vault subfolder for cycling notes (e.g., `<vault>/🚴🏼cycling-fitness-coach/`; the variable points at that folder itself, emoji prefix included). If unset, Claude will prompt for the path before writing notes.
 
 ### Zwift Workout Directory
 
@@ -57,7 +57,7 @@ Claude reads `ZWIFT_WORKOUT_DIR` as an override. Always confirm the target path 
 ### Folder Structure
 
 ```
-cycling-fitness-coach/
+🚴🏼cycling-fitness-coach/
   workout-reviews/     ← Individual workout analyses
   training-plans/      ← Training plan summaries
   weekly-reviews/      ← Weekly review reports

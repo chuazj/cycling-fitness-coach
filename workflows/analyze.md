@@ -106,7 +106,7 @@ python scripts/intervals_icu_api.py --wellness 3 -o wellness.json
 
 Pick the `daily[]` entry whose `date` matches the ride's `start_date_local` date. Extract `readiness`, `sleep_hours`, `hrv` (round to 1 dp). These map to `whoop_recovery`, `whoop_sleep_h`, `whoop_hrv` in the frontmatter. If any field is null (WHOOP not synced for that date), set it to `null` in the YAML.
 
-**4b. Write the full coaching analysis** (frontmatter + markdown) to the vault under `cycling-fitness-coach/workout-reviews/`.
+**4b. Write the full coaching analysis** (frontmatter + markdown) to the vault under `🚴🏼cycling-fitness-coach/workout-reviews/`.
 
 - **File naming**: `YYYY-MM-DD <Category> - <Description>.md` per `references/obsidian_templates.md` → File Naming Convention. The `<Category>` slot is `Outdoor`, `AdHoc`, or **empty** (structured block sessions). The ` - ` separator (space-dash-space) is always present. Examples:
   - Structured block → `2026-04-03 - W1 D3 Threshold 2x18.md`
@@ -115,7 +115,7 @@ Pick the `daily[]` entry whose `date` matches the ride's `start_date_local` date
 - Frontmatter spec: `references/obsidian_templates.md` → Workout Reviews. Populate every key in the template (date, type, session, session_type, tss, if, rating, rpe, whoop_recovery, whoop_sleep_h, whoop_hrv, tags) when data exists. `rpe:` is the only key allowed to be blank in the initial write (filled when the athlete responds to the Session RPE prompt); WHOOP keys may be `null` only when WHOOP has not synced for that date.
 - Mention the pre-ride WHOOP state in the body's Context line (recovery score, sleep hours, HRV) — standard pattern across reviews.
 - Use the `Write` tool (direct file write to vault folder).
-- Open in Obsidian: `obsidian open path="cycling-fitness-coach/workout-reviews/<filename>.md"`
+- Open in Obsidian: `obsidian open path="🚴🏼cycling-fitness-coach/workout-reviews/<filename>.md"`
 
 **IMPORTANT:** Shipping a review with empty `whoop_*` fields when the wellness API has the data is a hard-fail — it forces a follow-up edit and breaks downstream trending (`scripts/rpe_trend.py` and cross-session "response given recovery state" queries). Always fetch first, write once.
 
@@ -175,7 +175,7 @@ When the analysis script detects an FTP test, propagate the new FTP into the act
 
 4. **Reconcile the FTP-gain forecast (W5 validation loop):** if a `ftp_gain` prediction is open for the block that just ended, reconcile it against this test result —
    ```bash
-   python scripts/prediction_tracker.py --mode reconcile --vault-path "<CYCLING_VAULT_PATH>/cycling-fitness-coach/workout-reviews" --new-ftp {confirmed FTP} --ftp-test-date {test date}
+   python scripts/prediction_tracker.py --mode reconcile --vault-path "<CYCLING_VAULT_PATH>/workout-reviews" --new-ftp {confirmed FTP} --ftp-test-date {test date}
    ```
    If the report's `ftp_trigger` is `recalibration_needed`, raise it at the next weekly review as a propose-and-confirm update to the athlete's FTP-gain rate (`references/prediction_calibration.md`). Skip silently if `plans/prediction_ledger.jsonl` does not exist.
 

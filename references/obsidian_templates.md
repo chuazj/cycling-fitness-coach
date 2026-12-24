@@ -2,7 +2,7 @@
 
 Reference for writing cycling coaching notes to the Obsidian vault.
 
-**Vault path**: Resolved per-user via `CYCLING_VAULT_PATH` (see `references/setup.md` → Obsidian Integration → Vault Location). Notes are written under `<CYCLING_VAULT_PATH>/cycling-fitness-coach/`. If unset, prompt the user for the vault subfolder before writing.
+**Vault path**: Resolved per-user via `CYCLING_VAULT_PATH` (see `references/setup.md` → Obsidian Integration → Vault Location). `CYCLING_VAULT_PATH` is the cycling folder itself (e.g. `<vault>/🚴🏼cycling-fitness-coach/`), so notes are written under `<CYCLING_VAULT_PATH>/`. If unset, prompt the user for the vault subfolder before writing. Obsidian CLI `path=` values are exact from the vault root, so they must include the folder's emoji prefix.
 
 ## File Naming Convention
 
@@ -90,15 +90,15 @@ tags:
 
 Open a note in Obsidian:
 ```bash
-obsidian open path="cycling-fitness-coach/workout-reviews/FILENAME.md"
+obsidian open path="🚴🏼cycling-fitness-coach/workout-reviews/FILENAME.md"
 ```
 
 Search existing notes:
 ```bash
-obsidian search query="W3 D1" path="cycling-fitness-coach"
+obsidian search query="W3 D1" path="🚴🏼cycling-fitness-coach"
 ```
 
 Read a note:
 ```bash
-obsidian read path="cycling-fitness-coach/workout-reviews/FILENAME.md"
+obsidian read path="🚴🏼cycling-fitness-coach/workout-reviews/FILENAME.md"
 ```
