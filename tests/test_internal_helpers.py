@@ -924,7 +924,7 @@ class TestReadinessHelpers(unittest.TestCase):
         self.assertEqual(vb, "YELLOW-HIGH")
 
     def test_synthesize_verdict_hrv_cv_flag_excluded_from_gating(self):
-        # HRV_CV is informational-only per the CLAUDE.md gating spec: an isolated
+        # HRV_CV is informational-only per workflows/advise.md (signals table): an isolated
         # rising-CV yellow flag must NOT downgrade an otherwise-green verdict.
         # (It still surfaces in the Active-flags list, which reads full `flags`.)
         flags = [{"signal": "HRV_CV", "severity": "yellow",

@@ -58,7 +58,7 @@ ERG_POWER_CUE = re.compile(
 # Fuel-cue carb-rate specifier — matches an explicit per-hour prescription
 # only ("30g/hr", "40g/hour", "30g per hour"). Bare "30g" mentions (e.g.
 # "30g carb only if fasted") are not prescriptions of a rate and must not
-# trip W9. The recurring drift CLAUDE.md flags is the "/hr" form.
+# trip W9. The recurring drift is the "/hr" form.
 FUEL_CUE_GRAMS = re.compile(
     r"fuel[:\s].*?(\d+)\s*g\s*(?:/\s*(?:hr|hour|h)\b|\s+per\s+(?:hr|hour|h)\b)",
     re.IGNORECASE,
@@ -255,8 +255,7 @@ def _check_fuel_cues(workout_elem, stats: dict, findings: list) -> None:
     """W9 — fuel-cue accuracy. ≤60min at Z2 (IF ≤ 0.75) needs water/electrolyte
     only; carb fueling at this duration/intensity is unnecessary and risks
     gut distress per fueling.md → Quick-Reference. Catches the recurring drift
-    of prescribing 30-40g/hr carbs on short Z2 rides (CLAUDE.md → ZWO edit
-    hygiene). Needs `stats` for duration + IF, so it runs in lint_file after
+    of prescribing 30-40g/hr carbs on short Z2 rides. Needs `stats` for duration + IF, so it runs in lint_file after
     calculate_workout_stats.
     """
     total_min = stats.get("total_duration_min") or 0

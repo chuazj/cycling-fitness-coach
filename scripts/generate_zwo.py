@@ -46,7 +46,7 @@ FREERIDE_POWER_PLACEHOLDER = 0.6
 MAXEFFORT_POWER_PLACEHOLDER = 1.5
 
 # ERG-mode design thresholds. A Wahoo KICKR settles a power step in ~3-5s, so a
-# short high-intensity rep loses its opening seconds. See project CLAUDE.md.
+# short high-intensity rep loses its opening seconds. See references/zwo_format.md, Design constraints (ERG).
 ERG_MICRO_MAX = 30        # seconds — at/below this a high-intensity rep is a "micro" rep
 ERG_SHORT_MAX = 120       # seconds — at/below this (above micro) it is a "short" rep
 ERG_INTENSITY_MIN = 1.05  # FTP fraction — only reps at/above this intensity matter
