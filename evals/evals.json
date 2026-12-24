@@ -4,10 +4,10 @@
     {
       "id": 1,
       "prompt": "Can you analyze this ride? https://intervals.icu/activities/i126468486",
-      "expected_output": "Extracts activity ID, runs intervals_icu_api.py with --use-athlete-profile, provides structured coaching analysis with execution rating, interval review, and next session recommendation",
+      "expected_output": "Extracts activity ID, runs coach.py ride, provides structured coaching analysis with execution rating, interval review, and next session recommendation",
       "files": [],
       "expectations": [
-        "Runs intervals_icu_api.py with --activity flag and the extracted ID",
+        "Runs coach.py ride with the extracted ID",
         "Output contains an execution rating (pass, warn, or fail)",
         "Output contains an interval review section with per-lap breakdown",
         "Asks for RPE (1-10) at the end of the analysis"
@@ -73,10 +73,10 @@
     {
       "id": 7,
       "prompt": "How's my training going?",
-      "expected_output": "Fetches recent activities via --list-recent, assesses training load and consistency trends, provides analysis and recommendations",
+      "expected_output": "Fetches recent activities via coach.py week, assesses training load and consistency trends, provides analysis and recommendations",
       "files": [],
       "expectations": [
-        "Fetches recent activities via --list-recent or --weekly-summary",
+        "Fetches recent activities via coach.py week",
         "Provides assessment of training load or consistency trends"
       ]
     },
@@ -86,7 +86,7 @@
       "expected_output": "Asks for intervals.icu link or fetches most recent activity, runs analysis, provides coaching feedback",
       "files": [],
       "expectations": [
-        "Either asks for an intervals.icu link or uses --latest to fetch most recent activity",
+        "Either asks for an intervals.icu link or uses coach.py ride latest to fetch most recent activity",
         "Provides structured coaching feedback"
       ]
     },
@@ -113,13 +113,13 @@
     {
       "id": 11,
       "prompt": "Create a 4-week FTP improvement plan",
-      "expected_output": "Runs pmc_calculator.py --bootstrap for PMC baseline, designs periodized block using block_templates.md rules, writes active_plan.md, generates week 1 .zwo files via batch_generate_zwo.py",
+      "expected_output": "Runs pmc_calculator.py --bootstrap for PMC baseline, designs periodized block using block_templates.md rules, writes active_plan.md, generates week 1 .zwo files via coach.py zwo",
       "files": [],
       "expectations": [
         "Runs pmc_calculator.py --bootstrap for PMC baseline",
         "Reads references/block_templates.md for block design rules",
         "Writes plans/active_plan.md with the plan structure",
-        "Generates week 1 .zwo files via batch_generate_zwo.py"
+        "Generates week 1 .zwo files via coach.py zwo"
       ]
     },
     {
