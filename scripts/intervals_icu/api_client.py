@@ -1,23 +1,73 @@
-"""intervals.icu HTTP client and credential loading."""
+"""intervals.icu HTTP client and credential loading. Standard library only."""
+import base64
+import gzip
+import http.client
+import json
 import os
 import re
 import sys
 import time
-
-try:
-    import requests
-except ImportError:
-    print("ERROR: pip install requests", file=sys.stderr)
-    sys.exit(1)
+import urllib.error
+import urllib.parse
+import urllib.request
 
 BASE_URL = "https://intervals.icu/api/v1"
+
+STRAVA_BLOCKED = (
+    "Strava does not let intervals.icu share this ride through its API, so there is no power, HR "
+    "or duration data for it. Fix: connect the recording source (Zwift, Garmin, Wahoo, ...) directly "
+    "in intervals.icu settings, or export the .fit file and run scripts/fit_ingest.py."
+)
+
+
+def is_blocked(activity):
+    """True for the empty stub intervals.icu returns in place of a Strava-synced activity."""
+    return bool(activity.get("_note"))
+
+
+class _Response:
+    def __init__(self, status_code, body, headers):
+        if headers.get("Content-Encoding") == "gzip":
+            body = gzip.decompress(body)
+        self.status_code = status_code
+        self.text = body.decode("utf-8", errors="replace")
+
+    def json(self):
+        return json.loads(self.text)
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}: {self.text[:200]}")
+
+
+class _Session:
+    def __init__(self, user, password):
+        token = base64.b64encode(f"{user}:{password}".encode()).decode()
+        # The site's Cloudflare rule blocks the default Python-urllib agent (error 1010).
+        self.headers = {"Authorization": f"Basic {token}", "Accept-Encoding": "gzip",
+                        "User-Agent": "cycling-fitness-coach/1.0"}
+
+    def get(self, url, params=None, timeout=15):
+        if params:
+            url += "?" + urllib.parse.urlencode(params, doseq=True)
+        try:
+            with urllib.request.urlopen(
+                    urllib.request.Request(url, headers=self.headers), timeout=timeout) as r:
+                return _Response(r.status, r.read(), r.headers)
+        except urllib.error.HTTPError as e:
+            return _Response(e.code, e.read(), e.headers)
+        except urllib.error.URLError as e:
+            if isinstance(e.reason, TimeoutError):
+                raise TimeoutError(str(e.reason)) from e
+            raise ConnectionError(str(e.reason)) from e
+        except http.client.HTTPException as e:
+            raise ConnectionError(repr(e)) from e
 
 
 class IntervalsIcuClient:
     def __init__(self, athlete_id, api_key):
         self.athlete_id = athlete_id
-        self.session = requests.Session()
-        self.session.auth = ("API_KEY", api_key)
+        self.session = _Session("API_KEY", api_key)
 
     def __repr__(self):
         return f"IntervalsIcuClient(athlete_id={self.athlete_id!r})"
@@ -27,14 +77,14 @@ class IntervalsIcuClient:
         for attempt in range(3):
             try:
                 r = self.session.get(url, params=params, timeout=15)
-            except (requests.ConnectionError, requests.Timeout) as e:
+            except (ConnectionError, TimeoutError) as e:
                 if attempt < 2:
                     delay = 2 ** (attempt + 1)
                     print(f"WARNING: {type(e).__name__} on {endpoint}, retrying in {delay}s...",
                           file=sys.stderr)
                     time.sleep(delay)
                     continue
-                raise RuntimeError(f"{type(e).__name__} on {endpoint} after 3 attempts") from e
+                raise RuntimeError(f"{type(e).__name__} on {endpoint} after 3 attempts: {e}") from e
             if r.status_code == 401:
                 raise RuntimeError(f"Authentication failed (401) for {endpoint} — check API key")
             if r.status_code == 404:
@@ -78,13 +128,14 @@ class IntervalsIcuClient:
     def get_athlete(self):
         return self._get(f"/athlete/{self.athlete_id}")
 
-    def list_activities(self, oldest, newest=None, limit=None):
+    def list_activities(self, oldest, newest=None, limit=None, fields=None):
         # Explicit None guards (not truthiness) so an empty-string `newest`
         # doesn't silently drop the upper bound and expand the date range.
         # Matches the project's null-handling convention.
         params = {"oldest": oldest}
         if newest is not None: params["newest"] = newest
         if limit is not None: params["limit"] = limit
+        if fields is not None: params["fields"] = fields
         return self._get(f"/athlete/{self.athlete_id}/activities", params)
 
     def get_wellness(self, oldest, newest=None):

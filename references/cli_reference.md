@@ -2,9 +2,25 @@
 
 Command examples for every script in the skill. Workflows generally embed the specific invocation they need; consult this file when adding or modifying a CLI surface, or when looking up flag/output details outside a workflow context.
 
-**Dependencies:** `pip install requests` (core). The `.fit` ingest parse layer (`scripts/fit_ingest.py`) additionally needs `pip install fitparse`.
+**Dependencies:** Python 3.9+, standard library only. The `.fit` ingest parse layer (`scripts/fit_ingest.py`) needs `fitparse` (see `references/setup.md`). Use `python3` on macOS/Linux and `python` on Windows.
 
-**Tests:** `python -m unittest discover tests -v` (691 tests across 8 files, runs in ~0.1s — run before AND after any script change).
+**Tests:** `python -m unittest discover tests -v` (727 tests across 9 files, runs in ~0.1s — run before AND after any script change).
+
+## Coach (front door for all workflows)
+```bash
+# Briefs: fetch everything one request needs, apply the coaching rules, print compact Markdown
+python3 scripts/coach.py ride latest --rpe 7          # or an activity ID or URL
+python3 scripts/coach.py ride --fit ride.fit --ftp 200 --weight 70
+python3 scripts/coach.py today                        # readiness, load, plan week, next session
+python3 scripts/coach.py week --start 2026-07-13      # any date in the week
+
+# Writes: vault note plus this ride's plan row, weekly note, validated and linted .zwo files
+python3 scripts/coach.py save-ride i126468486 --score 4 --rpe 7 --takeaway "..." --text notes.md   # --text - reads stdin
+python3 scripts/coach.py save-ride i126468486 --rpe 7  # only fill in the RPE of an existing note
+python3 scripts/coach.py save-week --start 2026-07-13 --text notes.md
+python3 scripts/coach.py zwo week.txt --out "<ZWIFT_WORKOUTS_DIR>/week1/" --ftp 200
+```
+Nothing is overwritten without `--force`. `week` also reconciles open forecasts in `plans/prediction_ledger.jsonl`. The single-purpose scripts below stay available for JSON output and fallbacks.
 
 ## Activity Analysis (intervals.icu)
 ```bash
@@ -54,6 +70,8 @@ python scripts/zwo_lint.py workout.zwo --ftp 200
 ```
 
 ## PMC Calculator (Performance Management Chart)
+
+CTL, ATL and daily load come from intervals.icu wellness records when present (`load_source: "intervals.icu"`), so rides that Strava blocks still count. Otherwise the script computes them with the same constant as intervals.icu, 1 - e^(-1/n).
 ```bash
 # Bootstrap: pull 90-day history, compute current CTL/ATL/TSB + peak powers
 python scripts/pmc_calculator.py --bootstrap --days 90

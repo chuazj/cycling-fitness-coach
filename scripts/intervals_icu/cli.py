@@ -6,7 +6,7 @@ import sys
 from datetime import datetime, timedelta
 
 from .activity import analyze, weekly_summary
-from .api_client import IntervalsIcuClient, load_env
+from .api_client import STRAVA_BLOCKED, IntervalsIcuClient, is_blocked, load_env
 from .metrics import extract_id
 from .readiness import readiness_check
 from .wellness import wellness_summary
@@ -219,7 +219,14 @@ def main():
     if args.latest:
         newest = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
         oldest = (datetime.now() - timedelta(days=90)).strftime("%Y-%m-%dT%H:%M:%S")
-        activities = client.list_activities(oldest=oldest, newest=newest, limit=1)
+        activities = client.list_activities(oldest=oldest, newest=newest,
+                                            fields="id,name,start_date_local,_note")
+        blocked = 0
+        while activities and is_blocked(activities[0]):
+            activities.pop(0)
+            blocked += 1
+        if blocked:
+            print(f"WARNING: skipped the {blocked} most recent ride(s). {STRAVA_BLOCKED}", file=sys.stderr)
         if not activities:
             print("No recent activities found.", file=sys.stderr)
             sys.exit(1)
@@ -240,7 +247,7 @@ def main():
         for i, a in enumerate(activities, 1):
             w = a.get("icu_weighted_avg_watts") or a.get("icu_average_watts")
             dist = (a.get("distance") or 0) / 1000
-            name = (a.get("name") or "")[:30]
+            name = "(Strava: no API access)" if is_blocked(a) else (a.get("name") or "")[:30]
             date = (a.get("start_date_local") or "")[:16]
             print(f"{i:>3}. {date}  {name:<30}  {dist:.1f}km  {f'{w:.0f}W' if w else '-':>5}")
     elif args.weekly_summary is not None:

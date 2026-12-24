@@ -7,6 +7,8 @@ Reference for Claude-as-coach: **per-activity forward-cascade rules**. Runs afte
 - Block-level changes (phase transitions, FTP retest, block type switch) → weekly review workflow.
 - This layer proposes *immediate next-session* cascades. The weekly review may further adjust the block.
 
+**Implementation:** `scripts/coach.py ride` scores the signals and lists the cascade with these thresholds and protections. Change this file and `score_signals` / `cascade_text` / `day_intent_severity` in `coach.py` together.
+
 **Operating mode: propose-and-confirm.** Never edit the schedule silently. Always show the diff and wait for `yes` / `no` / `modify`.
 
 ## Sub-prompt contract
@@ -21,7 +23,7 @@ Reference for Claude-as-coach: **per-activity forward-cascade rules**. Runs afte
 
 To compute deviation, resolve the prescribed targets for the analyzed session in this order:
 
-1. **`plans/active_plan.md` → Current Week Schedule** — use `Target TSS` column and `Key Interval` %FTP range (derive target IF as midpoint of %FTP range × 0.97 adjustment for duration). Preferred when plan file is current.
+1. **`plans/active_plan.md` → Current Week Schedule** — use the `Target TSS` and `Duration` columns. Target IF = √(target TSS ÷ (hours × 100)), which follows from TSS = hours × IF² × 100. Preferred when the plan file is current. Do not derive it from the `Key Interval` %FTP range: that is work-interval power, and session IF is lower because of warm-up and recoveries (a perfectly ridden VO2max 4x4 scored red under the old "midpoint × 0.97" rule).
 2. **Session-type defaults** (table below) — use when `plans/active_plan.md` is stale or missing, or session name maps to a known type. Match by keywords in the activity name (e.g., "Sweet Spot", "Threshold", "VO2max").
 3. **Unplanned / off-plan activity** (no matching plan row AND no name keyword match) — no prescribed TSS/IF; use **day-intent branch** (Section 5).
 
@@ -82,6 +84,8 @@ Check two things: primary zone coverage and contaminating-zone content.
 | Green | < 5% |
 | Yellow | 5–8% |
 | Red | > 8% |
+
+**Measurement:** for interval sessions compare the power-to-HR ratio of the first and last work rep (reps ≥4 min, power within 10%). For steady rides leave out the first 10 and last 5 minutes. A whole-ride figure includes warm-up and cool-down and overstates drift: use it only when nothing better exists.
 
 Drift is interpreted alongside ambient conditions (heat/hydration) — a yellow drift with a known heat cause is not the same as unexplained yellow drift. Note context but don't downgrade the signal.
 
@@ -162,7 +166,7 @@ Upside rules fire **only** when BOTH conditions hold:
 
 ## 7. Output Format — Step 7 Adaptation Check
 
-Present after the analysis block, before saving to Obsidian:
+Present after the analysis block, on yellow or red only:
 
 ```
 ### Adaptation Check

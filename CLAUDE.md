@@ -50,9 +50,10 @@ workflows/
   generate.md                   ← ZWO Generation
   advise.md                     ← Training Advice + Mid-Week Check-In + Race Peaking
 scripts/
+  coach.py                      ← Front door: one-call briefs (ride/today/week) + guarded writes (save-ride/save-week/zwo). Mirrors rule thresholds from references/
   intervals_icu_api.py          ← Thin re-export façade + CLI entry point (preserves the `from intervals_icu_api import …` surface)
   intervals_icu/                ← intervals.icu API client package (split from the former monolith in the W1 refactor)
-    api_client.py               ← HTTP client, auth, .env loading
+    api_client.py               ← HTTP client (stdlib urllib), auth, .env loading, Strava-stub detection
     metrics.py                  ← Pure metric computation (NP, IF, TSS, zones, peaks, cardiac drift, power profile)
     activity.py                 ← Single-activity analysis + weekly training summary
     wellness.py                 ← WHOOP wellness fields, baselines, Yellow/Red flag detection
@@ -100,6 +101,7 @@ tests/
   test_pure_functions.py        ← Offline unit tests for pure functions (no API calls)
   test_with_mocks.py            ← Tests with mocked HTTP responses
   test_internal_helpers.py      ← Unit tests for the intervals_icu package's decomposed helpers
+  test_coach.py                 ← coach.py: plan parsing, signals, cascade, week rules, note and plan writes, HTTP client
   test_cli.py                   ← CLI argument parsing tests
   test_pmc_integration.py       ← PMC bootstrap/weekly with mocked API
   test_fit_ingest.py            ← .fit file ingestion tests
@@ -117,9 +119,9 @@ assets/
 ```
 
 **Data flows:**
-- **Activity analysis:** intervals.icu link → `intervals_icu_api.py` extracts ID, authenticates via API key, fetches activity/intervals/streams/power-curve, computes metrics → JSON output → Claude provides coaching analysis using reference docs. Fallback for a ride that never synced to intervals.icu: `fit_ingest.py` parses a local `.fit` and emits the same JSON shape.
+- **Activity analysis:** intervals.icu link → `coach.py ride` fetches ride, wellness, similar rides and plan in one call, scores the adaptation signals → Markdown brief → Claude adds judgement → `coach.py save-ride` writes the vault note and the plan row. `intervals_icu_api.py --activity` still gives the full JSON. Fallback for a ride that never synced to intervals.icu: `fit_ingest.py` parses a local `.fit` and emits the same JSON shape.
 - **Plan creation:** `pmc_calculator.py --bootstrap` → PMC baseline → Claude designs block using `block_templates.md` rules (and `durability_strength.md` if concurrent strength / heat / long-duration target applies) → writes `plans/active_plan.md` → `batch_generate_zwo.py` generates week's .zwo files.
-- **Weekly review:** `pmc_calculator.py --weekly-update` → planned vs actual comparison → Claude applies adaptation decision trees → updates `plans/active_plan.md` → generates next week's .zwo files.
+- **Weekly review:** `coach.py week` → planned vs actual, fitness, readiness, RPE trend, triggered rules → Claude judges and proposes → `coach.py save-week` → after approval Claude updates `plans/active_plan.md` and runs `coach.py zwo`.
 
 ## Key Conventions - Rules (must follow when generating code/files)
 
@@ -148,4 +150,7 @@ assets/
 - **The entire `plans/` directory is gitignored**: `.gitignore` ignores `plans/*` with a single `!plans/.gitkeep` exception, so every file under `plans/` - `active_plan.md`, `block_history.md`, `archived_*.md`, `*_regen.json`, `*_original.md`, `prediction_ledger.jsonl`, `athlete_calibration.md` - is excluded by default. All contain athlete PII (FTP, weight, training history, personal notes). Never `git add` them - even by accident via `git add .`. Stage files explicitly.
 - **Script-output PII files are also gitignored** (root-anchored globs): `/output*.json`, `/wellness*.json`, `/readiness*.json`, `/rpe_trend*.json`, `/summary*.json`, `/trend*.json`, `/prediction_report*.json` - these match the `-o` filenames documented in `references/cli_reference.md` for `intervals_icu_api.py --weekly-summary`, `--wellness`, `--readiness-check`, `rpe_trend.py`, and `prediction_tracker.py --mode reconcile` (globbed so ad-hoc suffixed variants like `wellness7.json` are also caught). They contain HRV, RHR, sleep, RPE, forecast, and training-load history. **If you add a new script output file, name it to match one of these globs (or extend `.gitignore`)** - do not invent a new ad-hoc filename like `data.json` that would be tracked. The rules are root-anchored so test fixtures with the same names under `tests/fixtures/` are unaffected.
 - **New standing coaching rule → rule registry**: when adding a conditional/situational coaching rule to any `references/` doc (a guardrail, conditional adjustment, abort criterion, hygiene rule), add a row to `references/rule_registry.md` AND wire its workflow surface point in the same change. A rule with no workflow surface point is orphaned by definition. See `references/rule_registry.md` for the catalogue and the two surfacing mechanisms (coach-internal `Checks applied` line vs athlete-facing inline note).
-- **Tests**: `python -m unittest discover tests -v` (691 tests across 8 files, ~0.1s) - run before AND after any script change.
+- **`coach.py` mirrors rule thresholds**: `score_signals` / `cascade_text` / `day_intent_severity` follow `references/adaptation_rules.md`, `week_rules` follows `references/weekly_adaptation.md`. Change doc, code and `tests/test_coach.py` together. Fuel cues, the score guide and the audit log are read from their reference files, so edit only the file.
+- **CTL/ATL source**: intervals.icu wellness records, with a local fallback that uses its constant `1 - exp(-1/n)`. Do not go back to `1/n`: it runs ATL up to 1.5 points off the site.
+- **HTTP client**: keep the explicit `User-Agent` in `api_client.py`. Cloudflare blocks the urllib default (error 1010).
+- **Tests**: `python3 -m unittest discover tests -v` (727 tests across 9 files, ~0.1s) - run before AND after any script change.

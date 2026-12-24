@@ -17,6 +17,17 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 from pmc_calculator import bootstrap, weekly_update, extract_peak_powers, compute_pmc
 from intervals_icu_api import IntervalsIcuClient
 
+# No test may reach the network: without this, bootstrap/weekly_update ask intervals.icu for wellness.
+_offline = patch.object(IntervalsIcuClient, "get_wellness", return_value=[])
+
+
+def setUpModule():
+    _offline.start()
+
+
+def tearDownModule():
+    _offline.stop()
+
 
 def make_activity(date_str, tss, name="Ride", aid=None):
     """Helper to create a mock activity dict."""
@@ -59,6 +70,17 @@ class TestBootstrapWithMocks(unittest.TestCase):
         self.assertGreater(result["ctl"], 0)
         self.assertGreater(result["atl"], 0)
         self.assertEqual(result["activities_found"], 14)
+
+    def test_bootstrap_uses_server_load(self):
+        """Server CTL/ATL win, so load from rides that Strava blocks still counts."""
+        today = datetime.now().strftime("%Y-%m-%d")
+        well = [{"id": today, "ctl": 41.2, "atl": 30.1, "ctlLoad": 80}]
+        stub = {"id": "1", "start_date_local": today + "T08:00:00", "source": "STRAVA", "_note": "not available"}
+        with patch.object(self.client, "list_activities", return_value=[stub]), \
+             patch.object(self.client, "get_wellness", return_value=well):
+            result = bootstrap(self.client, days=90)
+        self.assertEqual((result["ctl"], result["atl"]), (41.2, 30.1))
+        self.assertEqual((result["load_source"], result["strava_blocked"]), ("intervals.icu", 1))
 
     def test_bootstrap_weekly_avg(self):
         """Weekly average should reflect recent training."""

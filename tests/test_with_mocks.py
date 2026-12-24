@@ -104,9 +104,8 @@ class TestClientNetworkErrors(unittest.TestCase):
         self.client = IntervalsIcuClient("test_athlete", "test_key")
 
     def test_connection_error_retries_then_raises(self):
-        import requests
         with patch.object(self.client.session, "get",
-                          side_effect=requests.ConnectionError("connection refused")):
+                          side_effect=ConnectionError("connection refused")):
             with patch("intervals_icu.api_client.time.sleep") as mock_sleep:
                 with self.assertRaises(RuntimeError) as ctx:
                     self.client._get("/test")
@@ -115,9 +114,8 @@ class TestClientNetworkErrors(unittest.TestCase):
                 self.assertEqual(mock_sleep.call_count, 2)
 
     def test_timeout_retries_then_raises(self):
-        import requests
         with patch.object(self.client.session, "get",
-                          side_effect=requests.Timeout("read timed out")):
+                          side_effect=TimeoutError("read timed out")):
             with patch("intervals_icu.api_client.time.sleep") as mock_sleep:
                 with self.assertRaises(RuntimeError) as ctx:
                     self.client._get("/test")
@@ -125,10 +123,9 @@ class TestClientNetworkErrors(unittest.TestCase):
                 self.assertEqual(mock_sleep.call_count, 2)
 
     def test_connection_error_succeeds_on_retry(self):
-        import requests
         ok_resp = make_mock_response(status_code=200, json_data={"ok": True})
         with patch.object(self.client.session, "get",
-                          side_effect=[requests.ConnectionError("fail"), ok_resp]):
+                          side_effect=[ConnectionError("fail"), ok_resp]):
             with patch("intervals_icu.api_client.time.sleep"):
                 result = self.client._get("/test")
                 self.assertEqual(result["ok"], True)

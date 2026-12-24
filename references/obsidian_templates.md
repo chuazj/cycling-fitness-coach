@@ -1,8 +1,8 @@
 # Obsidian Templates & CLI Commands
 
-Reference for writing cycling coaching notes to the Obsidian vault.
+Reference for writing cycling coaching notes to the Obsidian vault. `scripts/coach.py save-ride` and `save-week` write workout and weekly reviews in this format. Use the templates by hand only for training plans or repairs.
 
-**Vault path**: Resolved per-user via `CYCLING_VAULT_PATH` (see `references/setup.md` → Obsidian Integration → Vault Location). `CYCLING_VAULT_PATH` is the cycling folder itself (e.g. `<vault>/🚴🏼cycling-fitness-coach/`), so notes are written under `<CYCLING_VAULT_PATH>/`. If unset, prompt the user for the vault subfolder before writing. Obsidian CLI `path=` values are exact from the vault root, so they must include the folder's emoji prefix.
+**Vault path**: Resolved per-user via `CYCLING_VAULT_PATH` (see `references/setup.md` → Obsidian Integration → Vault Location). `CYCLING_VAULT_PATH` is the cycling folder itself (e.g. `<vault>/🚴🏼cycling-fitness-coach/`), so notes are written under `<CYCLING_VAULT_PATH>/`. If unset, prompt the user for the vault subfolder before writing. Obsidian CLI `path=` values are exact from the vault root, so they must include every parent folder and the emoji prefix, for example `20 Personal/Cycling/🚴🏼cycling-fitness-coach/...`. `coach.py` prints the correct one after each save.
 
 ## File Naming Convention
 
@@ -30,10 +30,10 @@ Workout reviews use a **three-bucket category convention**: `YYYY-MM-DD <Categor
 date: "YYYY-MM-DD"
 type: workout-review
 session: "Session Name"
-session_type: sweet-spot|threshold|vo2max|over-under|endurance|recovery|ftp-test
+session_type: sweet-spot|threshold|vo2max|over-under|endurance|recovery|ftp-test|mixed
 tss: X
 if: X.XX
-rating: pass|warn|fail
+rating: pass|warn|fail    # execution score 4-5 = pass, 3 = warn, 1-2 = fail
 rpe: null            # Session RPE on a 1-10 scale (Borg CR-10), filled in after the ride
 whoop_recovery: X    # WHOOP recovery score 0-100 (pre-ride snapshot from intervals.icu wellness)
 whoop_sleep_h: X.X   # Hours slept previous night (sleepSecs / 3600)
@@ -45,6 +45,8 @@ tags:
   - indoor|outdoor
 ---
 ```
+
+Every note also carries `area: Personal` and `up: "[[Cycling Coach]]"`, which the vault uses for navigation.
 
 **Always quote the `date` field** (e.g., `"2026-05-09"`). YAML parses bare numeric-looking dates as integers, which `scripts/rpe_trend.py` will skip with a stderr warning. Quoting forces string parsing and avoids silent data loss in trend reports.
 
@@ -90,7 +92,7 @@ tags:
 
 Open a note in Obsidian:
 ```bash
-obsidian open path="🚴🏼cycling-fitness-coach/workout-reviews/FILENAME.md"
+obsidian open path="<folders from vault root>/🚴🏼cycling-fitness-coach/workout-reviews/FILENAME.md"
 ```
 
 Search existing notes:
@@ -100,5 +102,5 @@ obsidian search query="W3 D1" path="🚴🏼cycling-fitness-coach"
 
 Read a note:
 ```bash
-obsidian read path="🚴🏼cycling-fitness-coach/workout-reviews/FILENAME.md"
+obsidian read path="<folders from vault root>/🚴🏼cycling-fitness-coach/workout-reviews/FILENAME.md"
 ```

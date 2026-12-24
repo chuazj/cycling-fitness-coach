@@ -6,6 +6,7 @@ FTP-test detection, intervals.icu response parsing, and Coggan power profiling.
 import math
 import re
 import warnings
+from itertools import groupby
 
 POWER_ZONES = {
     "Z1": (0.00, 0.55), "Z2": (0.55, 0.75), "Z3": (0.75, 0.90),
@@ -16,7 +17,8 @@ POWER_ZONES = {
 # to scope both load aggregation and power-curve fetching to cycling — a high-TSS Run
 # would otherwise be picked for power-curve fetch (some watches estimate run power)
 # and pollute week_peaks / power_profile with non-cycling watts.
-CYCLING_TYPES = ("Ride", "VirtualRide", "EBikeRide", "Handcycle")
+CYCLING_TYPES = ("Ride", "VirtualRide", "GravelRide", "MountainBikeRide", "Cyclocross", "TrackRide",
+                 "EBikeRide", "EMountainBikeRide", "Velomobile", "Handcycle")
 
 # Coggan male power profile table (W/kg thresholds) for rider profiling
 POWER_PROFILE = {
@@ -125,6 +127,30 @@ def compute_drift(watts, hr):
     return round((e1 - e2) / e1 * 100, 2)
 
 
+def compute_steady_drift(watts, hr):
+    """Cardiac drift without the 10min warm-up and 5min cool-down, whose low-power, high-HR
+    samples otherwise read as decoupling. None when under 30min of riding remains."""
+    n = min(len(watts or []), len(hr or [])) - 300
+    if n - 600 < 1800: return None
+    return compute_drift(watts[600:n], hr[600:n])
+
+
+def stuck_hr_warning(hr, limit=300):
+    """Warning text when the HR sensor froze: one exact value for 5min or more, else None.
+    Measured on 90 rides: normal rides peak at 123s, the one frozen sensor held 2388s."""
+    seconds, bpm = max(((sum(1 for _ in run), v) for v, run in groupby(hr or []) if v), default=(0, 0))
+    if seconds < limit: return None
+    return f"heart_rate_stuck: HR read exactly {bpm} bpm for {seconds // 60} min. Sensor fault: do not use HR, EF or drift from this ride"
+
+
+def compute_durability(watts):
+    """NP change (%) from the first to the final third of a ride over 90min. Negative = fade."""
+    if not watts or len(watts) < 5400: return None
+    third = len(watts) // 3
+    first, last = compute_np(watts[:third]), compute_np(watts[-third:])
+    return round((last - first) / first * 100, 1) if first and last else None
+
+
 def interval_stats(laps):
     work_laps = [l for l in laps if l.get("average_watts") and l["average_watts"] > 0]
     pows = [l["average_watts"] for l in work_laps]
@@ -132,7 +158,10 @@ def interval_stats(laps):
     max_pow = max(pows)
     # Prefer intervals.icu type field (WORK/RECOVERY) for hard/easy split — handles
     # over-under sessions correctly where power-based heuristic misclassifies both as "hard"
-    typed = all(l.get("type") for l in work_laps)
+    # intervals.icu types every lap WORK on many structured rides, warm-up and
+    # cool-down included. Without a RECOVERY lap the field separates nothing.
+    typed = (all(l.get("type") for l in work_laps)
+             and any(l.get("type") == "RECOVERY" for l in work_laps))
     if typed:
         # W7/B-3: any non-RECOVERY typed lap counts as work. intervals.icu may
         # emit types beyond WORK/RECOVERY (e.g. ACTIVE); the old WORK-only

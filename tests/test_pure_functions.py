@@ -821,10 +821,10 @@ class TestWorkoutFromXml(unittest.TestCase):
 
 class TestEwaConstant(unittest.TestCase):
     def test_42_day(self):
-        self.assertAlmostEqual(_ewa_constant(42), 1 / 42)
+        self.assertAlmostEqual(_ewa_constant(42), 1 - math.exp(-1 / 42))
 
     def test_7_day(self):
-        self.assertAlmostEqual(_ewa_constant(7), 1 / 7)
+        self.assertAlmostEqual(_ewa_constant(7), 1 - math.exp(-1 / 7))
 
 
 class TestComputePmc(unittest.TestCase):
@@ -842,8 +842,8 @@ class TestComputePmc(unittest.TestCase):
         result = compute_pmc(daily)
 
         # Manually compute expected values
-        k_ctl = 1 / 42
-        k_atl = 1 / 7
+        k_ctl = 1 - math.exp(-1 / 42)
+        k_atl = 1 - math.exp(-1 / 7)
         ctl = 0.0
         atl = 0.0
         for _, tss in daily:

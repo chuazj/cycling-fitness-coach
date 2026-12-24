@@ -3,10 +3,11 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
+from .api_client import STRAVA_BLOCKED, is_blocked
 from .metrics import (
-    _is_cycling, analyze_power_profile, compute_drift, compute_np, compute_tss,
-    compute_peaks, compute_zones, detect_ftp_test, detect_indoor, fmt_time,
-    interval_stats, parse_power_curve, parse_streams,
+    _is_cycling, analyze_power_profile, compute_drift, compute_durability, compute_np,
+    compute_steady_drift, compute_tss, compute_peaks, compute_zones, detect_ftp_test, stuck_hr_warning,
+    detect_indoor, fmt_time, interval_stats, parse_power_curve, parse_streams,
 )
 
 
@@ -21,6 +22,8 @@ def _fetch_activity_data(client, activity_id):
         (a, intervals_data, streams, power_curve, fetch_warnings, fetch_errors)
     """
     a = client.get_activity(activity_id)
+    if is_blocked(a):
+        raise RuntimeError(f"Ride {activity_id} ({a.get('start_date_local')}): {STRAVA_BLOCKED}")
     fetch_warnings = []
     fetch_errors = {}  # component -> error message; empty when all fetches succeeded
 
@@ -123,7 +126,7 @@ def _compute_power_metrics(a, watts, ftp, weight, moving_time, fetch_warnings):
 
 def _compute_stream_metrics(watts, hr, power_curve, has_power_stream, has_hr_stream, ftp,
                             fetch_warnings):
-    """Compute peak_powers / zone_seconds / zone_percent / cardiac_drift from streams.
+    """Compute peak_powers / zone_seconds / zone_percent / drift / durability from streams.
 
     Mutates fetch_warnings in place for power-curve fallback cases.
     Returns a dict with only the keys it actually sets.
@@ -150,10 +153,15 @@ def _compute_stream_metrics(watts, hr, power_curve, has_power_stream, has_hr_str
         m["zone_percent"] = None
 
     # Cardiac drift
+    if stuck := stuck_hr_warning(hr):
+        fetch_warnings.append(stuck)
     if has_power_stream and has_hr_stream:
         m["cardiac_drift"] = compute_drift(watts, hr)
+        m["steady_drift"] = compute_steady_drift(watts, hr)
     else:
         m["cardiac_drift"] = None
+        m["steady_drift"] = None
+    m["durability_pct"] = compute_durability(watts)
 
     return m
 
@@ -211,6 +219,10 @@ def _build_activity_block(a, moving_time, avg_w, max_watts, avg_hr, has_power, t
         "trainer": trainer,
         "power_data_quality": "measured" if has_power else "estimated",
         "context": "indoor" if is_indoor else "outdoor",
+        "rpe": a.get("icu_rpe"),
+        "ctl": a.get("icu_ctl"),
+        "atl": a.get("icu_atl"),
+        "max_hr_profile": a.get("athlete_max_hr"),
     }
 
 
@@ -218,10 +230,13 @@ def _build_activity_block(a, moving_time, avg_w, max_watts, avg_hr, has_power, t
 # Main analysis (thin orchestrator)
 # ---------------------------------------------------------------------------
 
-def analyze(client, activity_id, ftp=200, weight=70.0):
+def analyze(client, activity_id, ftp=None, weight=None):
+    """Analyze one ride. ftp/weight default to the values intervals.icu stored with it."""
     # Fetch all data; collect fetch_warnings and fetch_errors
     a, intervals_data, streams, power_curve, fetch_warnings, fetch_errors = \
         _fetch_activity_data(client, activity_id)
+    ftp = ftp or a.get("icu_ftp") or 200
+    weight = weight or a.get("icu_weight") or 70.0
 
     watts = streams.get("watts", streams.get("power", []))
     hr = streams.get("heartrate", streams.get("heart_rate", []))
@@ -496,9 +511,13 @@ def weekly_summary(client, days=7, ftp=200, weight=70.0):
     newest = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     oldest = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S")
     activities = client.list_activities(oldest=oldest, newest=newest)
+    blocked = sum(1 for a in activities if is_blocked(a))
+    activities = [a for a in activities if not is_blocked(a)]
     if not activities:
-        return {"error": "No activities found in the last {} days".format(days),
-                "activity_count": 0}
+        error = "No activities found in the last {} days".format(days)
+        if blocked:
+            error = f"No readable activities in the last {days} days; {blocked} blocked. {STRAVA_BLOCKED}"
+        return {"error": error, "activity_count": 0, "strava_blocked": blocked}
 
     agg = _aggregate_week(activities)
     total_tss = agg["total_tss"]
@@ -542,7 +561,10 @@ def weekly_summary(client, days=7, ftp=200, weight=70.0):
         "zone_distribution_seconds": zone_duration,
         "ftp_reference": ftp,
         "power_curve_errors": power_curve_errors,  # {aid: msg}; {} when all fetches succeeded
+        "strava_blocked": blocked,  # rides missing from every total above
     }
+    if blocked:
+        result["warning"] = f"{blocked} ride(s) missing from these totals. {STRAVA_BLOCKED}"
 
     # FE-3: Auto-FTP detection — merge suggestion fragment
     result.update(_ftp_update_suggestion(max_20min_peak, ftp))

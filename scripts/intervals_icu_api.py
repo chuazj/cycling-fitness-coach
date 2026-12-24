@@ -13,9 +13,11 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
     sys.stderr.reconfigure(encoding="utf-8")
 
-from intervals_icu.api_client import BASE_URL, IntervalsIcuClient, load_env
+from intervals_icu.api_client import (
+    BASE_URL, STRAVA_BLOCKED, IntervalsIcuClient, is_blocked, load_env,
+)
 from intervals_icu.metrics import (
-    _clean_watts, compute_np, compute_tss, compute_peaks, compute_zones, compute_drift,
+    _clean_watts, _is_cycling, compute_np, compute_tss, compute_peaks, compute_zones, compute_drift,
     interval_stats, detect_ftp_test, detect_indoor, fmt_time, extract_id,
     parse_power_curve, parse_streams, analyze_power_profile,
     POWER_ZONES, POWER_PROFILE, CYCLING_TYPES, FTP_TEST_KEYWORDS,
@@ -26,4 +28,7 @@ from intervals_icu.readiness import readiness_check, format_readiness_check
 from intervals_icu.cli import apply_compact, build_parser, main
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (RuntimeError, ValueError) as e:
+        sys.exit(f"ERROR: {e}")

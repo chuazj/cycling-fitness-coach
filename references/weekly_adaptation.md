@@ -11,7 +11,8 @@ Reference for Claude-as-coach: IF/THEN rules applied after each weekly review to
 
 ## Sub-prompt contract
 
-- **Inputs:** weekly summary JSON from `intervals_icu_api.py --weekly-summary` (CTL/ATL/TSB, ACWR, completion rate, peak-power deltas) + wellness/readiness signal from `--wellness 14` (rendered via `references/readiness_template.md`) + RPE trend from `rpe_trend.py` (when frontmatter-scan available) + illness/injury flags surfaced by the athlete.
+- **Implementation:** `scripts/coach.py week` evaluates the threshold rules of this file (`week_rules`). Change both together. Illness, injury, pattern and FOR/NFOR/OTS rules stay with the coach.
+- **Inputs:** `coach.py week` brief, or by hand: weekly summary JSON from `intervals_icu_api.py --weekly-summary` (CTL/ATL/TSB, ACWR, completion rate, peak-power deltas) + wellness/readiness signal from `--wellness 14` (rendered via `references/readiness_template.md`) + RPE trend from `rpe_trend.py` (when frontmatter-scan available) + illness/injury flags surfaced by the athlete.
 - **Outputs:** adaptation decisions for **next week** — load delta, intensity adjustment, progression cap, abort criteria, illness/injury gates. Decisions are *proposed* in the Weekly Review output; the athlete confirms before `plans/active_plan.md` is edited (per SKILL.md Coaching Process Rule 1 / Validation Gate).
 - **Invocation:** `workflows/plan.md` → Weekly Review step. Multi-signal — multiple decision trees can fire simultaneously; rule-priority section below resolves conflicts.
 

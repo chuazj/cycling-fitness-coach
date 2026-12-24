@@ -1,12 +1,12 @@
 # Setup — credentials, Obsidian vault, Zwift workout directory
 
-Per-user setup that doesn't change per-session. **Read this once at the start of any session that needs to invoke a script or write notes.**
+Per-user setup that doesn't change per-session. Read this only when a command reports that credentials, the vault or the Zwift folder are missing.
 
 ## Dependencies
 
-**Required:** `requests` (`pip install requests`) — intervals.icu API client (`scripts/intervals_icu_api.py`). All other scripts are stdlib-only.
+**Required:** Python 3.9+. No packages: every script uses the standard library only.
 
-**Optional:** `fitparse` (`pip install fitparse`) — required only for `scripts/fit_ingest.py`, the `.fit`-file analysis fallback used when an activity has not synced to intervals.icu.
+**Optional:** `fitparse`, installed in a virtual environment (`python3 -m venv ~/.venvs/cycling && ~/.venvs/cycling/bin/pip install fitparse`, then run the script with that Python). Required only for `scripts/fit_ingest.py`, the `.fit`-file analysis fallback used when an activity has not synced to intervals.icu.
 
 ---
 
@@ -39,11 +39,11 @@ This convention does NOT affect Whoop-synced fields (Recovery, RHR, HRV, sleep, 
 
 Workout analyses, training plans, and weekly reviews are saved to the Obsidian vault for persistent tracking.
 
-> **Note on env vars below**: `CYCLING_VAULT_PATH` and `ZWIFT_WORKOUT_DIR` are Claude-facing conventions only — no script in `scripts/` reads them. Setting them in your shell has no effect on script behavior. They exist so Claude has a consistent place to pick up per-user paths without re-asking every session.
+> **Note on env vars below**: `scripts/coach.py` reads `CYCLING_VAULT_PATH` and `ZWIFT_WORKOUT_DIR` from the environment or `.env`. The older scripts take paths as arguments and ignore both.
 
 ### Vault Location
 
-Claude reads `CYCLING_VAULT_PATH` for your Obsidian vault subfolder for cycling notes (e.g., `<vault>/🚴🏼cycling-fitness-coach/`; the variable points at that folder itself, emoji prefix included). If unset, Claude will prompt for the path before writing notes.
+Claude reads `CYCLING_VAULT_PATH` for your Obsidian vault subfolder for cycling notes (e.g., `<vault>/🚴🏼cycling-fitness-coach/`; the variable points at that folder itself, emoji prefix included). If unset, `coach.py` looks for that folder in the vaults that Obsidian has registered on this Mac. If it finds none, or more than one, Claude asks for the path.
 
 ### Zwift Workout Directory
 
@@ -52,7 +52,7 @@ Generated `.zwo` files are written **directly to the user's Zwift custom workout
 - **Windows**: `%LOCALAPPDATA%\Zwift\Workouts\<athlete_id>\`
 - **macOS/Linux**: `~/Documents/Zwift/Workouts/<athlete_id>/`
 
-Claude reads `ZWIFT_WORKOUT_DIR` as an override. Always confirm the target path with the user before writing — Zwift custom workout folder layout depends on the local install. After writing, mention the full path so the user can find them in Zwift's "Custom Workouts" list.
+Set `ZWIFT_WORKOUT_DIR` to make one folder the standing choice. If it is unset, always confirm the target path with the user before writing — Zwift custom workout folder layout depends on the local install. After writing, mention the full path so the user can find them in Zwift's "Custom Workouts" list.
 
 ### Folder Structure
 
@@ -65,4 +65,4 @@ Claude reads `ZWIFT_WORKOUT_DIR` as an override. Always confirm the target path 
 
 ### Writing Notes
 
-Use the `Write` tool to create markdown files directly in the vault folder. Obsidian auto-detects changes. For frontmatter templates and CLI commands, see `references/obsidian_templates.md`.
+`coach.py save-ride` and `save-week` write reviews. For plan summaries, use the `Write` tool in the vault folder. Obsidian auto-detects changes. For frontmatter templates and CLI commands, see `references/obsidian_templates.md`.

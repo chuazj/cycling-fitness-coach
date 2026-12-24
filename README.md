@@ -20,11 +20,7 @@ A [Claude Code skill](https://docs.anthropic.com/en/docs/claude-code/skills) tha
 - Python 3.9+
 - An [intervals.icu](https://intervals.icu) account with API key
 
-```bash
-pip install requests
-```
-
-`fitparse` is an optional dependency — install it only if you need the `.fit` file fallback path (`scripts/fit_ingest.py`): `pip install fitparse`.
+No Python packages are needed. `fitparse` is optional: install it in a virtual environment only if you need the `.fit` file fallback (`scripts/fit_ingest.py`).
 
 ## Installation
 
@@ -131,6 +127,7 @@ workflows/
   generate.md                   <- Zwift workout generation
   advise.md                     <- Training advice + mid-week check-in + race peaking
 scripts/
+  coach.py                      <- Front door: one-call briefs (ride, today, week) and guarded writes (save-ride, save-week, zwo)
   intervals_icu_api.py          <- Thin re-export façade + CLI entry point (preserves `from intervals_icu_api import …` surface)
   intervals_icu/                <- intervals.icu API client package (split from former monolith)
     api_client.py               <- HTTP client, auth, .env loading
@@ -174,15 +171,24 @@ assets/
 ### Data Flows
 
 **Activity analysis:**
-intervals.icu link -> `intervals_icu_api.py` fetches activity/intervals/streams/power-curve -> computes metrics -> JSON output -> Claude provides coaching analysis
+intervals.icu link -> `coach.py ride` fetches ride, wellness, similar rides and plan in one call -> scores the adaptation signals -> Claude provides coaching analysis -> `coach.py save-ride` stores it
 
 **Plan creation:**
 `pmc_calculator.py --bootstrap` -> PMC baseline -> Claude designs periodized block -> writes `plans/active_plan.md` -> `batch_generate_zwo.py` generates week's .zwo files
 
 **Weekly review:**
-`pmc_calculator.py --weekly-update` -> planned vs actual comparison -> Claude applies adaptation rules -> updates plan -> generates next week's workouts
+`coach.py week` -> planned vs actual, fitness, readiness and triggered rules -> Claude proposes changes -> after approval updates plan -> `coach.py zwo` generates next week's workouts
 
 ## Scripts Reference
+
+### coach.py
+
+```bash
+python3 scripts/coach.py ride latest --rpe 7   # ride brief (or an activity ID or URL)
+python3 scripts/coach.py today                 # readiness, load, plan week, next session
+python3 scripts/coach.py week                  # weekly review brief
+python3 scripts/coach.py zwo workout.txt --out "<ZWIFT_WORKOUTS_DIR>"
+```
 
 ### intervals_icu_api.py
 
@@ -302,7 +308,7 @@ The skill follows strict coaching process rules:
 python -m unittest discover tests -v
 ```
 
-691 tests across 8 files: pure function unit tests, mocked HTTP responses, CLI argument parsing, PMC integration, .fit file ingestion, ZWO linting, and prediction tracker tests. Expected runtime ~0.1s.
+727 tests across 9 files: pure function unit tests, mocked HTTP responses, CLI argument parsing, PMC integration, .fit file ingestion, ZWO linting, prediction tracker and coach.py tests. Expected runtime ~0.1s.
 
 ## Customization
 

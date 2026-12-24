@@ -323,7 +323,7 @@ def _render_verdict_flags(result):
 # Public API
 # ---------------------------------------------------------------------------
 
-def readiness_check(client, lookback_days=14):
+def readiness_check(client, lookback_days=14, end=None):
     """Point-in-time pre-ride readiness verdict.
 
     Aggregates today's wellness against a 14-day baseline and emits a single
@@ -355,7 +355,7 @@ def readiness_check(client, lookback_days=14):
     Returns dict with `verdict`, `ceiling`, per-signal breakdown, and `verdict_text`
     (human-readable rendering for stdout).
     """
-    summary = wellness_summary(client, days=lookback_days)
+    summary = wellness_summary(client, days=lookback_days, end=end)
     if summary.get("error"):
         return {"error": summary["error"], "lookback_days": lookback_days}
 
@@ -366,7 +366,7 @@ def readiness_check(client, lookback_days=14):
     signal_mode = summary.get("signal_mode", "insufficient")
     today_recovery = latest.get("readiness")
 
-    today_str = datetime.now().strftime("%Y-%m-%d")
+    today_str = (end or datetime.now()).strftime("%Y-%m-%d")
 
     # Training load + 3-day slope are now sourced from wellness_summary (R6).
     # No extra API call needed; no recomputation here.

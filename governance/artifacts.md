@@ -21,7 +21,7 @@ The `plans/` directory is gitignored as a whole (single `!plans/.gitkeep` except
 
 | Artifact | Path | Emitter | Schema | Retention |
 |----------|------|---------|--------|-----------|
-| Active plan state | `plans/active_plan.md` | Create Plan (`workflows/plan.md` Step 6); updated by Activity Analysis Steps 5/6, Weekly Review Step 7/8 | `references/plan_state_schema.md` | Single canonical file; archived on rollover |
+| Active plan state | `plans/active_plan.md` | Create Plan (`workflows/plan.md` Step 6); updated by Activity Analysis Step 5 (`coach.py save-ride`: this ride's row and note line only) and Steps 6/7, Weekly Review Step 8 | `references/plan_state_schema.md` | Single canonical file; archived on rollover |
 | Archived plan | `plans/archived_{YYYY-MM-DD}_{plan_type}.md` | Create Plan Step 0 (when user has an existing plan + chooses archive) | Mirrors `plan_state_schema.md` at archive time | Indefinite (audit trail of prior blocks) |
 | Block history | `plans/block_history.md` | Block rollover (first creation auto-on rollover) | `references/plan_state_schema.md` → Block History | Append-only |
 | Prediction ledger | `plans/prediction_ledger.jsonl` | `scripts/prediction_tracker.py --mode predict` (Create Plan Step 5 hard sessions + Weekly Review Step 8 new-week hard sessions); reconciled by `--mode reconcile` | `references/prediction_calibration.md` → Ledger schema | Append-only; reconciled rows mark complete in-place |
@@ -49,8 +49,8 @@ Root-anchored gitignore globs in `.gitignore` exclude these filenames plus suffi
 
 | Artifact | Path | Emitter | Schema | Gitignored? |
 |----------|------|---------|--------|-------------|
-| Single `.zwo` workout | `<ZWIFT_WORKOUTS_DIR>/W{N}_D{day}_{Type}_{Detail}.zwo` | `scripts/generate_zwo.py --json <def.json> --output <path>` | `references/zwo_format.md` (local subset; canonical: h4l/zwift-workout-file-reference) | n/a — external dir |
-| Batch `.zwo` (week) | `<ZWIFT_WORKOUTS_DIR>/week{N}/*.zwo` | `scripts/batch_generate_zwo.py --input <week.json> --output-dir <path>` | Same as single | n/a — external dir |
+| Single `.zwo` workout | `<ZWIFT_WORKOUTS_DIR>/W{N}_D{day}_{Type}_{Detail}.zwo` | `scripts/coach.py zwo <steps.txt> --out <dir>` or `scripts/generate_zwo.py --json <def.json> --output <path>` | `references/zwo_format.md` (local subset; canonical: h4l/zwift-workout-file-reference) | n/a — external dir |
+| Batch `.zwo` (week) | `<ZWIFT_WORKOUTS_DIR>/week{N}/*.zwo` | `scripts/coach.py zwo` with several workouts, or `scripts/batch_generate_zwo.py --input <week.json> --output-dir <path>` | Same as single | n/a — external dir |
 
 **`<ZWIFT_WORKOUTS_DIR>` resolution:** see `references/setup.md` → Zwift Workout Directory. Windows: `%LOCALAPPDATA%\Zwift\Workouts\<athlete_id>\`. macOS/Linux: `~/Documents/Zwift/Workouts/<athlete_id>/`. Always confirm the path with the user before writing.
 
@@ -62,13 +62,13 @@ Root-anchored gitignore globs in `.gitignore` exclude these filenames plus suffi
 
 All notes land under the cycling-fitness-coach folder of the user's Obsidian vault (see `references/setup.md` → Obsidian Integration for vault path resolution).
 
-Vault root: `<CYCLING_VAULT_PATH>` — on Windows `C:/Users/zijia/OneDrive/obsidian/zj-obsd-vault/🚴🏼cycling-fitness-coach/` (the emoji prefix is part of the folder name).
+Vault root: `<CYCLING_VAULT_PATH>` — the `🚴🏼cycling-fitness-coach/` folder itself (the emoji prefix is part of the folder name).
 
 | Artifact | Subpath | Emitter | Frontmatter schema | File naming convention |
 |----------|---------|---------|--------------------|------------------------|
-| Workout review | `workout-reviews/YYYY-MM-DD <Category> - <Description>.md` | Activity Analysis (`workflows/analyze.md` Step 4) | `references/obsidian_templates.md` → Workout Reviews | `<Category>` is `Outdoor`, `AdHoc`, or empty (structured block). ` - ` separator always present. |
-| Plan summary | `training-plans/YYYY-MM <Plan Name>.md` | Create Plan (`workflows/plan.md` Step 8) | `references/obsidian_templates.md` → Training Plans | One file per plan/block creation |
-| Weekly review | `weekly-reviews/YYYY Week N Review.md` | Weekly Review (`workflows/plan.md` Step 6, default-on) | `references/obsidian_templates.md` → Weekly Reviews | ISO week number; `Wnn` format |
+| Workout review | `workout-reviews/YYYY-MM-DD <Category> - <Description>.md` | Activity Analysis (`workflows/analyze.md` Step 4) | `references/obsidian_templates.md` → Workout Reviews | Written by `coach.py save-ride`. `<Category>` is `Outdoor`, `AdHoc`, or empty (structured block). ` - ` separator always present. |
+| Plan summary | `training-plans/YYYY-MM-DD <Plan Name>.md` | Create Plan (`workflows/plan.md` Step 8) | `references/obsidian_templates.md` → Training Plans | One file per plan/block creation |
+| Weekly review | `weekly-reviews/YYYY-MM-DD Week N Review.md` | Weekly Review (`workflows/plan.md` Step 6, default-on) | `references/obsidian_templates.md` → Weekly Reviews | Written by `coach.py save-week`. N is the plan week, or the ISO week with no active plan |
 | Audit (Obsidian copy) | `audits/cycling-coach-<topic>-YYYY-MM-DD.md` | Manual (legacy — pre-2026-05-26 audits lived here only) | Same frontmatter as repo audits (see below) | Repo `audits/` is canonical from 2026-05-26 onward; Obsidian copies become read-only mirrors |
 
 **Gitignored?** Obsidian vault is OneDrive-synced, not in the skill repo — gitignore does not apply. PII protection comes from the vault being a private user space.

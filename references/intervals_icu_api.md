@@ -176,11 +176,11 @@ Also accepts plain numeric IDs (e.g., `17478304236`).
 - **Pre-computed metrics** — NP, IF, TSS available directly from activity endpoint
 - **Power curve endpoint** — accurate peak powers from .fit data
 - **Richer interval data** — per-interval NP, intensity, and more
-- **No rate limits** — practical usage has no restrictions
+- **Generous rate limits**: 5000 requests per day and 2500 per rolling 15 minutes for an API key, and 10 per second per IP address (source: the API announcement on forum.intervals.icu). Over the limit the API answers 429, and the client retries with backoff
 
 ## Dependency Note
 
 intervals.icu is the **primary** data source — the skill reads activity and wellness data through this API. Two fallbacks exist for reuse outside that setup:
 
-- **Activity not synced** — a ride that exists only on Strava/Garmin/Zwift is invisible to the API. Analyze the local `.fit` instead: `python scripts/fit_ingest.py --file <ride.fit> --ftp <FTP> --weight <W>` parses it and emits the same analysis JSON as the API path (`source: "fit_file"`). Requires `pip install fitparse`.
+- **Activity not synced** — a ride that exists only on Strava/Garmin/Zwift is invisible to the API. Analyze the local `.fit` instead: `python scripts/fit_ingest.py --file <ride.fit> --ftp <FTP> --weight <W>` parses it and emits the same analysis JSON as the API path (`source: "fit_file"`). Requires `fitparse` (`references/setup.md`). Rides that reach intervals.icu only through Strava are listed but not readable: Strava's terms forbid it.
 - **Non-WHOOP wellness** — `--readiness-check` has no offline source, but it degrades gracefully: a `signal_mode` of `full` / `reduced` / `minimal` / `insufficient` adapts the verdict to whatever signals are present (see `references/cli_reference.md` → Readiness Check → Signal-mode contract). An athlete on Garmin/Oura still gets a `reduced`-mode verdict from HRV + RHR + sleep.

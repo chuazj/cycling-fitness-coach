@@ -15,9 +15,8 @@ Covers **Training Advice**, **Mid-Week Check-In**, and **Race/Event Peaking**. T
 ## Training Advice
 
 **Step 1:** Assess context before responding:
-- Current FTP, weight, training age (check `plans/active_plan.md` → Athlete Profile; if no active plan, ask the athlete or check intervals.icu profile via `--use-athlete-profile`)
-- Current block and phase (check `plans/active_plan.md` → Plan Overview + Current Week Schedule)
-- Recent session load: count hard sessions in last 7 days, check for back-to-back intensity
+- Run `python3 scripts/coach.py today`. It prints FTP with its test age, block and phase, this week's schedule, the load of the last 7 and 28 days, recent rides and the readiness verdict
+- Count the hard sessions in the last 7 days and check for back-to-back intensity
 - Fatigue signals: RPE trends, HR:Power drift, missed targets in recent sessions
 - Schedule constraints: available days/hours this week
 
@@ -39,7 +38,7 @@ Covers **Training Advice**, **Mid-Week Check-In**, and **Race/Event Peaking**. T
 5. **Never lower based on a single bad session.** Look for patterns across 2+ sessions.
 
 **"I'm tired, should I train today?"** — Fatigue assessment:
-1. Run `python scripts/intervals_icu_api.py --readiness-check` — its verdict + ceiling is the primary gate (pulls RHR, sleep, HRV band, Recovery, respiration, SpO2 in one call). If wellness data is unavailable (script `error` field), fall back to asking: RHR vs baseline, sleep last 2 nights
+1. Run `python3 scripts/coach.py today`. Its verdict and ceiling are the primary gate (RHR, sleep, HRV band, Recovery, respiration, SpO2 in one call). If it reports no wellness data, ask for RHR against baseline and sleep over the last 2 nights
 2. Ask about what the data can't see: life stress, motivation, soreness
 3. Prescribe based on fatigue level using the Recovery Prescription table below
 4. **Rule of thumb**: Modified workout > forced workout > skipped workout
@@ -91,13 +90,9 @@ Covers **Training Advice**, **Mid-Week Check-In**, and **Race/Event Peaking**. T
 
 When user asks about plan status ("check my plan", "what's next", "plan status"):
 
-**Step 1:** Read `plans/active_plan.md`. If the file does not exist, inform user that no active plan is found and suggest creating one via the Create Plan workflow.
+**Step 1:** Run `python3 scripts/coach.py today`. It prints the readiness block, the load, the plan week, the next session with its fuel cue, and whether that session is above today's ceiling. If it reports no active plan, say so and offer Create Plan.
 
-**Step 2 (optional but recommended):** Pull readiness verdict:
-```bash
-python scripts/intervals_icu_api.py --readiness-check -o readiness.json
-```
-Returns a single GREEN / YELLOW-HIGH / YELLOW-LOW / RED verdict + session-type ceiling, plus all underlying signals (band scale varies by mode — see `references/cli_reference.md` → Readiness Check → Signal-mode contract):
+**Step 2: Read the verdict.** The readiness block gives a single GREEN / YELLOW-HIGH / YELLOW-LOW / RED verdict + session-type ceiling, plus all underlying signals (band scale varies by mode — see `references/cli_reference.md` → Readiness Check → Signal-mode contract):
 
 | Signal | Rule | Gating? |
 |---|---|---|
@@ -113,7 +108,7 @@ Returns a single GREEN / YELLOW-HIGH / YELLOW-LOW / RED verdict + session-type c
 | TSB | CTL/ATL/TSB rendered as fresh/neutral/productive/overreached | Context only (not gating) |
 | Subjective | All fatigue/soreness/stress/mood = 1 → stale-warning (athlete may not be updating manually) | Data-quality flag |
 
-Deviation flags (RHR/HRV/respiration/SpO2) are auto-suppressed when per-metric sample size <7 to avoid noise — the SpO2 <90% red floor is the one exception (absolute, fires regardless). CV-trend needs ≥14 days of HRV; below that it's silent. Skip the whole block if athlete doesn't log wellness (script returns `error` field — note in output and proceed without).
+Deviation flags (RHR/HRV/respiration/SpO2) are auto-suppressed when per-metric sample size <7 to avoid noise — the SpO2 <90% red floor is the one exception (absolute, fires regardless). CV-trend needs ≥14 days of HRV; below that it's silent. If the athlete does not log wellness, the brief says so: note it and proceed without.
 
 **If the script/API fails** (timeout / 5xx / auth): the client retries 3× with backoff; on persistent failure, proceed on `plans/active_plan.md` alone and suggest retrying later (see `workflows/analyze.md` → Error Handling) rather than blocking the check-in.
 
@@ -136,13 +131,13 @@ Deviation flags (RHR/HRV/respiration/SpO2) are auto-suppressed when per-metric s
 - Duration: {X}min | Target TSS: {X}
 - Execution notes: {pacing tips, cadence targets}
 - ZWO file: {filename}
-- **Fuel:** {one-line cue from `references/fueling.md` → Quick-Reference, matched to this session's duration × intensity}
+- **Fuel:** {fuel cue from the brief}
 
-### Readiness (from --readiness-check)
+### Readiness
 **Verdict:** {verdict_band} — {verdict text}
 **Ceiling:** {ceiling}
 
-Render the per-metric body (Recovery / Sleep / HRV / RHR / Respiration / SpO2 / TSB / Subjective / Active flags / Progression signal) using `references/readiness_template.md` — map `--readiness-check` field paths (`recovery.score`, `hrv.today`, `resting_hr.today`, `respiration.today`, `spo2.today`, `tsb.tsb`, etc.) to the canonical line skeletons. The shared interpretation footnotes (Recovery lag, Reading priority, Baseline-maturity caveat, Data freshness) also live there.
+Show the signals that drive the verdict and the active flags, as the brief prints them. Show every metric only when the athlete asks (canonical lines and the shared interpretation footnotes: `references/readiness_template.md`).
 
 **Mid-Week-specific addendum:** if verdict is YELLOW-LOW or RED, apply the verdict's ceiling to the planned session before showing it. The Recovery Prescription table (Training Advice section above) maps sessions *under* that ceiling — the ceiling always wins: keep downgrading until the session fits (YELLOW-LOW caps at Sweet Spot 88–94% FTP, RED at Z1–Z2).
 
@@ -175,11 +170,7 @@ When user mentions a target event ("I have a race on DATE", "peak for event", "t
 
 **Step 2:** Read `references/race_taper.md` (taper protocols + TSB projection).
 
-**Step 3:** If `plans/active_plan.md` exists, read current PMC snapshot (CTL, ATL, TSB).
-Otherwise, bootstrap PMC:
-```bash
-python scripts/pmc_calculator.py --bootstrap --days 90
-```
+**Step 3:** Run `python3 scripts/coach.py today` for current CTL, ATL and TSB, readiness and FTP age. For peak powers and the training-day pattern of the last 90 days, run `python3 scripts/pmc_calculator.py --bootstrap --days 90`.
 
 **Step 4:** Calculate taper timing:
 - Determine current TSB and target TSB (+5 to +15, per `references/race_taper.md`)

@@ -27,6 +27,7 @@ if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from intervals_icu.metrics import (
+    compute_durability, compute_steady_drift, stuck_hr_warning,
     compute_drift, compute_np, compute_peaks,
     compute_tss, compute_zones, detect_ftp_test, fmt_time, interval_stats,
 )
@@ -218,6 +219,8 @@ def analyze_local(records, metadata, ftp=200, weight=70.0):
     else:
         m["zone_seconds"], m["zone_percent"] = None, None
     m["cardiac_drift"] = compute_drift(watts, hr) if (has_power_stream and has_hr_stream) else None
+    m["steady_drift"] = compute_steady_drift(watts, hr) if (has_power_stream and has_hr_stream) else None
+    m["durability_pct"] = compute_durability(watts)
 
     laps = metadata.get("laps") or []
     m["interval_consistency"] = interval_stats(laps)
@@ -233,6 +236,8 @@ def analyze_local(records, metadata, ftp=200, weight=70.0):
         data_warnings.append("estimated_power: No power data in the .fit file — power metrics unavailable or estimated")
     if watts_present and not has_power_stream:
         data_warnings.append("streams_too_short: Power stream present but too short for zone/drift analysis")
+    if stuck := stuck_hr_warning(hr):
+        data_warnings.append(stuck)
     if metadata.get("start_time_utc_fallback"):
         data_warnings.append(
             "start_time_utc: no local_timestamp in .fit — start_date_local is "

@@ -21,6 +21,15 @@ A rule is orphan-prone when ALL hold: it is a standing/situational coaching rule
 - `partial` — referenced somewhere but weakly; acceptable, lower priority. A future audit may promote it.
 - `tracked` — catalogued, not yet wired.
 
+## Rules evaluated in code
+
+`scripts/coach.py` evaluates these rules on every run, so they surface without a checklist. Rows below keep the workflow surface point as the fallback.
+
+- `ride`: estimated-power caveat, VO2max RPE/HR gate, durability, outdoor VI frame, RPE:power mismatch, protection overrides (rest day, FTP test, taper, illness log, keystone).
+- `week`: ACWR bands and safe zone, TSB gates, missed sessions, base squeeze, 5-min and 20-min peak rules, plateau, eFTP divergence, RPE escalation, audit due.
+- `zwo`: power range, ramp direction, text-event rules, ERG long-rep design, FTP-test design.
+- Not in code, judge by hand: FOR/NFOR/OTS tier, heat-block abort, menstrual autoregulation, illness and injury severity, stimulus rotation.
+
 ## Tier 1 — fully orphaned (wired by W4)
 
 | Rule | Source § | Class | Trigger | Surface point | Status |

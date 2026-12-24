@@ -406,8 +406,8 @@ def _recovery_slope_3day(daily):
     return recovery_slope_3day, slope_flag
 
 
-def _latest_date_age_days(latest):
-    """Age in days of the latest record. Returns int or None."""
+def _latest_date_age_days(latest, today=None):
+    """Age in days of the latest record relative to `today`. Returns int or None."""
     # Age of the most recent wellness record. 0 = logged today, 1 = yesterday, etc.
     # If the athlete missed logging for a day or two, `latest` is *not* today's
     # reading — coaching templates should surface the age when > 0 so the
@@ -416,7 +416,7 @@ def _latest_date_age_days(latest):
     if latest.get("date"):
         try:
             latest_dt = datetime.strptime(latest["date"], "%Y-%m-%d").date()
-            latest_date_age_days = (datetime.now().date() - latest_dt).days
+            latest_date_age_days = ((today or datetime.now().date()) - latest_dt).days
         except ValueError:
             # Surface malformed dates rather than silently returning None —
             # a "Latest wellness record is — day(s) old" line looks identical
@@ -564,7 +564,7 @@ def detect_signal_mode(latest):
     return "insufficient"
 
 
-def wellness_summary(client, days=14):
+def wellness_summary(client, days=14, end=None):
     """Aggregate the last N days of intervals.icu wellness data into a readiness summary.
 
     Pulls daily wellness records (RHR, HRV, sleep, Whoop Recovery/respiration/SpO2,
@@ -577,6 +577,8 @@ def wellness_summary(client, days=14):
     Args:
         client: IntervalsIcuClient instance.
         days: lookback window in days (default 14).
+        end: last day of the window as a date (default today). Pass a ride's date to
+            get the readiness the athlete had that morning.
 
     Returns:
         dict with the following keys (or `{"error": ..., "days": N}` if no wellness data):
@@ -617,7 +619,7 @@ def wellness_summary(client, days=14):
     # has just rolled off the bottom — the window can lose its bottom entry
     # without gaining a top one. Acceptable here: the script runs on the
     # athlete's local machine and is invoked during the day, not at 00:05.
-    today = datetime.now().date()
+    today = end or datetime.now().date()
     newest = today.strftime("%Y-%m-%d")
     oldest = (today - timedelta(days=days)).strftime("%Y-%m-%d")
 
@@ -673,7 +675,7 @@ def wellness_summary(client, days=14):
         "baseline_sample_sizes": sizes,
         "baseline": baseline,
         "latest": latest,
-        "latest_date_age_days": _latest_date_age_days(latest),
+        "latest_date_age_days": _latest_date_age_days(latest, today),
         "flags": flags,
         "overall_status": _overall_status(flags),
         "daily": daily,

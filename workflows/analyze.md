@@ -1,139 +1,36 @@
 # Workflow: Activity Analysis & Weekly Summary
 
-Covers **Activity Analysis** (single ride) and **Weekly Training Summary**. The SKILL.md → Workflow Dispatch table is the authoritative router.
+The normal path is in SKILL.md → Ride and Week. This file holds the gates, the special cases and the manual fallbacks. The SKILL.md → Workflow Dispatch table is the authoritative router.
 
-**Validation gates in this workflow** (Coaching Process Rule 1 — Validate Before Prescribing):
+**Validation gates** (Coaching Process Rule 1: Validate Before Prescribing):
 
 | Step | Gate | What gets confirmed |
 |------|------|---------------------|
-| Step 3 | (read-only) | Coaching analysis is presented. No prescription yet — no gate fires. |
-| Step 6 | **FTP Change Gate** | When `ftp_test` is detected, athlete confirms or overrides the proposed new FTP before `plans/active_plan.md` is edited. Hard gate — never skip. |
-| Step 7 | **Forward-Cascade Gate** | When a cascade is proposed (per `references/adaptation_rules.md`), athlete confirms `yes` / `no` / `modify` before the next 1–2 session rows are edited. Overall-green analyses skip this gate (no change proposed). |
+| Step 3 | (read-only) | The analysis is presented. No prescription yet, so no gate fires. |
+| Step 6 | **FTP Change Gate** | The athlete confirms or overrides the proposed FTP before `plans/active_plan.md` is edited. Hard gate: never skip. |
+| Step 7 | **Forward-Cascade Gate** | The athlete answers `yes` / `no` / `modify` before the next 1-2 session rows are edited. All-green analyses skip this gate. |
 
-Both Step 6 and Step 7 modify FUTURE state (plan FTP / next sessions) — neither acts silently. Coaching Process Rule 2 (Establish Zones First) is upstream: if zones are unvalidated at the time the activity was generated, the analysis flags the uncertainty rather than silently rating execution against unreliable targets.
+Steps 6 and 7 change FUTURE state, so neither acts silently. If zones are unvalidated (Rule 2), say so and do not rate execution against unreliable targets.
 
 ---
 
 ## Activity Analysis (API-First)
 
-When user pastes an intervals.icu URL or activity ID:
+**Step 1: Fetch.** `python3 scripts/coach.py ride <latest|ID|URL> [--rpe N]`. The brief holds the ride card, intervals against the plan target, readiness that morning, fitness, drift, similar past rides, the four adaptation signals, the proposed cascade, the next session and its fuel cue. FTP and weight default to the values stored with the ride.
 
-**Step 1:** Extract activity ID from URL.
+**Step 2: Data quality first.** Obey every `WARNING`, `DATA WARNING` and `ESTIMATED POWER` line before you interpret numbers.
 
-**Step 2:** Run the analysis script (credentials auto-loaded from .env):
-- If user provides FTP/weight: `python scripts/intervals_icu_api.py --activity {ID} --ftp {FTP} --weight {W} -o output.json`
-- Otherwise (default): `python scripts/intervals_icu_api.py --activity {ID} --use-athlete-profile -o output.json`
+**Fallback: activity not on intervals.icu.** Rides that reach intervals.icu only through Strava are not readable through its API. The brief says so. Offer both fixes: connect the recording source (Zwift, Garmin, Wahoo) directly in intervals.icu, or analyse the local file with `python3 scripts/coach.py ride --fit <ride.fit> --ftp <FTP> --weight <W>` (needs `pip install fitparse` in a virtual environment).
 
-**Fallback — activity not on intervals.icu.** If a ride exists only on Strava / Garmin / Zwift and has not synced to intervals.icu, analyze the local `.fit` file instead:
+**Step 3: Coaching analysis.** Use the reply template in SKILL.md → Ride. Score with `references/workout_analysis.md` → Session Rating Framework (the brief prints it). Always emit the Ride Card with at most 4 lines. The Takeaway is the headline of the analysis, not a separate verdict.
 
-`python scripts/fit_ingest.py --file <ride.fit> --ftp <FTP> --weight <W> -o output.json`
+**HR-only variant** (`ESTIMATED POWER`): the card shows `Effort: Avg HR · Max HR · HR-zone estimate` and `Distance · elevation` instead of Load and Zone time. Judge effort level, cardiac response and duration. Do not rate intervals and do not discuss FTP. State that NP, IF, TSS and zones are unreliable. RPE matters most here, so ask for it.
 
-This emits the same analysis JSON shape as the API path (`source: "fit_file"`); every following step of this workflow is unchanged. Requires `pip install fitparse`.
+**Step 4: Save the review.** `coach.py save-ride` (SKILL.md → Ride) writes the note once and complete: file name, frontmatter with the WHOOP values of that morning, tables and your text. It refuses to replace an existing review. `rpe` may stay empty until the athlete answers, then `save-ride <ID> --rpe N` fills it. Naming and frontmatter: `references/obsidian_templates.md`. Empty `whoop_*` values are correct only when WHOOP did not sync that day.
 
-The script outputs JSON with:
-- Activity details (distance, time, power, HR, cadence, `power_data_quality`, `context`)
-- `data_warnings[]` — flags for estimated power, outdoor no-power, etc. **Check this first — estimated power invalidates power-based analysis; shift to HR/RPE feedback.**
-- Interval breakdown (per-interval power, NP, HR, cadence, duration, intensity)
-- Computed metrics: NP, IF, TSS, VI, EF, peak powers, zone distribution, cardiac drift
-- `interval_consistency` — split into `hard_intervals` (work) and `easy_intervals` (recovery) for accurate consistency stats
-- `ftp_test` — auto-detected via activity name keywords, 20min peak heuristic, or ramp test duration. Fields:
-  - `detection_methods` — list (multiple heuristics can match simultaneously): `"activity_name"`, `"20min_effort_heuristic"`, `"ramp_test"`
-  - `estimated_ftp_20min` / `estimated_ftp_ramp` — the **estimated FTP value in watts** (rounded to 0.1)
-  - `estimated_ftp_formula_20min` / `estimated_ftp_formula_ramp` — the **formula expression as a string** (e.g., `"20min_avg × 0.95"`, `"last_completed_1min × 0.75"`) — useful when explaining the estimate to the athlete
-- `source: "intervals.icu"` — identifies data source
+**Step 5: Record the session in the plan.** `save-ride` also does this when the active plan covers the date: it sets the row to `completed` (or `modified`), adds one line under `**Completed session notes:**`, and appends a row for an unplanned ride. It never touches future rows. If the athlete opted out of the note, make the same two edits by hand (`references/plan_state_schema.md`), because a stale plan causes wrong targets later.
 
-**Step 3:** Provide coaching analysis using the output. Lead with the **Ride Card** — a 4-line quick-glance summary the athlete can read in 5 seconds — then full analysis below for athletes who want the detail:
-
-```
-## Ride Card
-- **[Name]** — [Date] · [Duration]
-- **Load:** NP [X]W · IF [X.XX] · TSS [X]
-- **Zone time:** Z2 [X]% · Z3-4 [X]% · Z5+ [X]%
-- **Takeaway:** [one-sentence headline — the single most important thing about this ride]
-
-## Workout Analysis: [Name] - [Date]
-### Execution Score: [1-5] (`references/workout_analysis.md` → Session Rating Framework)
-### Interval Review
-[Lap-by-lap target vs actual, consistency]
-### Key Takeaways
-- What went well
-- What to improve
-### Next Session
-[Specific recommendation]
-**Fuel:** [one-line cue from `references/fueling.md` → Quick-Reference, matched to next session's duration × intensity]
-
-**Session RPE (1-10)?** — reply with a number, or skip. Used for RPE:Power mismatch detection (see `references/workout_analysis.md` → Session RPE).
-```
-
-**Ride Card rules:**
-- Always emit, regardless of analysis depth requested.
-- The `Takeaway` is the same single-sentence headline that leads `Key Takeaways` below — the card is a TL;DR, not a separate verdict.
-- Skip the `Zone time` line if `zone_percent` is `None` (stream too short or absent). Substitute with the most informative one-liner — e.g., `**Peak:** 5min [X]W` for an interval session, or `**Pace:** [X]km @ [X]km/h` for a Z2 ride.
-- Keep to 4 lines. If the ride is HR-only (estimated power), use the HR-only card variant below.
-
-### HR-Only Analysis Template (when `power_data_quality` == "estimated")
-
-Use this template instead of the standard template when `data_warnings` includes "estimated_power":
-
-```
-## Ride Card
-- **[Name]** — [Date] · [Duration]
-- **Effort:** Avg HR [X]bpm · Max [X]bpm · [HR-zone estimate]
-- **Distance:** [X]km · [X]m elevation
-- **Takeaway:** [one-sentence headline based on HR/duration/RPE — NOT power]
-
-## Workout Analysis: [Name] - [Date]
-### Effort Assessment
-- **Effort Level**: [Zone estimate from HR zones in training_zones.md]
-- **Cardiac Response**: [Normal/Elevated/Suppressed for effort type]
-- **Duration Adequacy**: [Appropriate for goal?]
-### Key Takeaways
-- [HR-based observations]
-- [RPE-based observations if available]
-### Note
-Power data is estimated (no power meter). All power metrics (NP, IF, TSS, zones) are unreliable. Recommendations based on HR, duration, and perceived effort.
-
-**Session RPE (1-10)?** — especially important when power is estimated
-```
-
-**Step 4:** Save analysis to Obsidian vault.
-
-**4a. Fetch pre-ride wellness BEFORE writing the file** — required so the frontmatter ships complete on first write, not empty pending follow-up:
-
-```bash
-python scripts/intervals_icu_api.py --wellness 3 -o wellness.json
-```
-
-Pick the `daily[]` entry whose `date` matches the ride's `start_date_local` date. Extract `readiness`, `sleep_hours`, `hrv` (round to 1 dp). These map to `whoop_recovery`, `whoop_sleep_h`, `whoop_hrv` in the frontmatter. If any field is null (WHOOP not synced for that date), set it to `null` in the YAML.
-
-**4b. Write the full coaching analysis** (frontmatter + markdown) to the vault under `🚴🏼cycling-fitness-coach/workout-reviews/`.
-
-- **File naming**: `YYYY-MM-DD <Category> - <Description>.md` per `references/obsidian_templates.md` → File Naming Convention. The `<Category>` slot is `Outdoor`, `AdHoc`, or **empty** (structured block sessions). The ` - ` separator (space-dash-space) is always present. Examples:
-  - Structured block → `2026-04-03 - W1 D3 Threshold 2x18.md`
-  - Unplanned outdoor → `2026-05-23 Outdoor - WCH Thomson Mandai Group Ride.md`
-  - Ad-hoc maintenance → `2026-05-21 AdHoc - Sweet Spot 2x20.md`
-- Frontmatter spec: `references/obsidian_templates.md` → Workout Reviews. Populate every key in the template (date, type, session, session_type, tss, if, rating, rpe, whoop_recovery, whoop_sleep_h, whoop_hrv, tags) when data exists. `rpe:` is the only key allowed to be blank in the initial write (filled when the athlete responds to the Session RPE prompt); WHOOP keys may be `null` only when WHOOP has not synced for that date.
-- Mention the pre-ride WHOOP state in the body's Context line (recovery score, sleep hours, HRV) — standard pattern across reviews.
-- Use the `Write` tool (direct file write to vault folder).
-- Open in Obsidian: `obsidian open path="🚴🏼cycling-fitness-coach/workout-reviews/<filename>.md"`
-
-**IMPORTANT:** Shipping a review with empty `whoop_*` fields when the wellness API has the data is a hard-fail — it forces a follow-up edit and breaks downstream trending (`scripts/rpe_trend.py` and cross-session "response given recovery state" queries). Always fetch first, write once.
-
-**Step 5:** Update the active plan with this session's result:
-- Read `plans/active_plan.md` → `## Current Week Schedule` table
-- Find the row matching the analyzed session by day/date (e.g., activity dated 02 Apr → row whose `Day` column matches that date)
-- Update the row's **Status** column from `pending` → `completed` (or `modified` if the session significantly deviated from plan, `skipped` if not done)
-- Append a one-line entry under the `**Completed session notes:**` block (or create the block if missing) with: avg power + % FTP, NP/IF/TSS, key observation (cardiac drift, fade, etc.), execution rating, RPE if provided
-- If no matching row exists (unplanned outdoor ride), append a new row to `## Current Week Schedule` with `Status: completed` and a brief note
-
-**Example completed-session note:**
-```
-- **D3 (02 Apr)**: 189/191W (98-100% FTP), NP 188W, IF 0.98, TSS 75, cardiac drift +3.1%. 5/5. RPE 7.
-```
-
-**IMPORTANT:** This step is mandatory after every workout analysis. Stale plan state causes wrong target lookup and missed adaptation triggers in future sessions. The schema is documented in `references/plan_state_schema.md`. If `plans/active_plan.md` does not exist, skip this step (athlete has no active plan).
-
-**Step 6:** FTP Change Propagation (conditional — only when `metrics.ftp_test` is present in script output):
+**Step 6: FTP Change Propagation** (only when the brief prints `FTP TEST DETECTED`):
 
 When the analysis script detects an FTP test, propagate the new FTP into the active plan. Zones are %FTP-relative (see `references/training_zones.md`) so no static watts table needs recalculation — workouts auto-scale on the next ZWO regeneration. **Always confirm with the athlete before making changes.**
 
@@ -175,108 +72,63 @@ When the analysis script detects an FTP test, propagate the new FTP into the act
 
 4. **Reconcile the FTP-gain forecast (W5 validation loop):** if a `ftp_gain` prediction is open for the block that just ended, reconcile it against this test result —
    ```bash
-   python scripts/prediction_tracker.py --mode reconcile --vault-path "<CYCLING_VAULT_PATH>/workout-reviews" --new-ftp {confirmed FTP} --ftp-test-date {test date}
+   python3 scripts/prediction_tracker.py --mode reconcile --vault-path "<CYCLING_VAULT_PATH>/workout-reviews" --new-ftp {confirmed FTP} --ftp-test-date {test date}
    ```
    If the report's `ftp_trigger` is `recalibration_needed`, raise it at the next weekly review as a propose-and-confirm update to the athlete's FTP-gain rate (`references/prediction_calibration.md`). Skip silently if `plans/prediction_ledger.jsonl` does not exist.
 
 **IMPORTANT:** Do NOT skip confirmation. The athlete may want to round up/down based on training context, or keep the current FTP if the test was compromised.
 
-**Step 7:** Adapt Forward — per-activity cascade (propose-and-confirm). Full rules, signal thresholds, output template, and worked example live in `references/adaptation_rules.md` — read it now.
+**Step 7: Adapt forward** (propose and confirm). The brief scores the signals and lists the proposed cascade with the protections of `references/adaptation_rules.md` applied. Read that file only when you need the full rule.
 
-After Step 5 (tracker updated) and Step 6 (FTP propagation, if triggered):
+1. **All green:** no presentation needed. One line is enough: "Adaptation check: all signals green, no cascade needed."
+2. **Yellow or red:** show the signals and the proposed change per session, with the reason, then ask `yes` / `no` / `modify`. Use context that the script cannot see, such as heat, illness or a mislabelled ride.
+3. On `yes` / `modify`: edit the next 1-2 session rows in `plans/active_plan.md` → `## Current Week Schedule` (or `## Week N+1 Schedule (Preview)`), and add one entry to `## Adaptation Log` (format: `adaptation_rules.md` §7). On `no`: edit nothing and record "Adaptation proposed but declined."
+4. **Upside:** only after 2+ consecutive on-plan sessions at power ≥ prescribed (`adaptation_rules.md` §6), never after one session.
 
-1. Resolve prescribed targets and classify the deviation across the 4 signals (`adaptation_rules.md` §1–2). Off-plan / unplanned → use the day-intent branch (§5).
-2. Apply protection overrides FIRST, then the cascade matrix (`adaptation_rules.md` §3–4).
-3. Run the upside check on 2+ consecutive on-plan sessions at power ≥ prescribed (`adaptation_rules.md` §6) — never on a single session.
-4. Present the proposal using the output template in `adaptation_rules.md` §7 and wait for `yes` / `no` / `modify`.
-5. On `yes` / `modify` → edit the next 1–2 session rows in `plans/active_plan.md` → `## Current Week Schedule` (or `## Week N+1 Schedule (Preview)` if the cascade lands in next week) and append one entry to `## Adaptation Log` per the §7 format. On `no` → no schedule edits; note in session review: "Adaptation proposed but declined."
-6. **Overall Green → skip presentation.** Append one line to the session review: "Adaptation check: all signals green, no cascade needed."
+**IMPORTANT:** Step 7 modifies FUTURE sessions only. Never edit past rows here.
 
-**IMPORTANT:** Step 7 modifies FUTURE sessions only — never edit past schedule rows here. Separate from Step 5 (records the completed session) and Step 6 (FTP changes).
+**List recent activities:** `python3 scripts/intervals_icu_api.py --list-recent 10`. **Full JSON of one ride:** `python3 scripts/intervals_icu_api.py --activity {ID} -o output.json`.
 
-**Plan-Aware Analysis:** If `plans/active_plan.md` exists, cross-reference the analyzed activity against the current week schedule:
-- Was this session on-plan? Match by day/date and session type.
-- Compare actual power, TSS, and duration against planned targets.
-- Note in the analysis whether the athlete is tracking to plan or deviating.
-- Update the session Status in the plan file from `pending` to `completed` (or `modified` if significantly different).
-
-**Review most recent workout** (no activity ID needed):
-```bash
-python scripts/intervals_icu_api.py --latest --use-athlete-profile -o output.json
-```
-
-**List recent activities:**
-```bash
-python scripts/intervals_icu_api.py --list-recent 10
-```
-
-**IMPORTANT:** Always use the script above for intervals.icu API calls. Do NOT write inline Python (`python -c "..."`) to query the API — it bypasses encoding, error handling, and credential loading built into the script.
+**IMPORTANT:** Always use the scripts for intervals.icu calls. Do NOT write inline Python to query the API: it bypasses encoding, error handling and credential loading.
 
 ### Fallback: Manual Data Entry
 
-If API unavailable, request screenshots or copy-paste of stats.
+If the API is unavailable, ask for screenshots or pasted stats.
 
 ### Analysis Checklist
 
-- **Data quality OK?** — check `data_warnings` first. Estimated power (no power meter) invalidates power-based analysis: switch to the HR-Only template, do NOT rate interval execution, and do NOT recommend an FTP change (`references/workout_analysis.md` → Power Data Confidence).
-- **Hit power targets?** — +/-3% acceptable; consistent undershoot may mean FTP is set too high
-- **Pacing appropriate?** — positive splits (fading power) indicate starting too hard
-- **HR normal?** — elevated HR at same power signals fatigue, heat, or dehydration
-- **Interval consistency?** — <5% fade across sets is good; progressive fade suggests pacing or fueling issue
+- **Hit power targets?** Within ±3% is acceptable. Consistent undershoot may mean that FTP is set too high.
+- **Pacing appropriate?** Fading power means that the start was too hard. Under 5% fade across sets is good.
+- **HR normal?** Higher HR at the same power signals fatigue, heat, dehydration or lost fitness. Compare with the similar past rides in the brief.
 
-**Checks applied — surface in the analysis (and the Step 7 cascade) when the trigger fires** (registry: `references/rule_registry.md`):
+**Checks applied** (registry: `references/rule_registry.md`). The brief prints the first two when they fire:
 
-- **VO2max session — RPE/HR gate?** — if RPE ≥9 on the work intervals OR HR fails to reach the expected VO2max range, the next VO2max session drops one progression level rather than pushing through (`references/block_templates.md` → VO2max Block).
-- **Long ride (>90 min) — durability?** — compare NP of the final third against the first third; a meaningful decline flags a durability limiter (`references/durability_strength.md` → Durability). Track especially for `gravel_endurance` goal athletes.
-- **Heat-adaptation block active — abort criteria?** — if the athlete is mid Heat Adaptation overlay, check the abort triggers: HR drift >10 bpm at matched power across consecutive sessions, RPE +2 at matched power, or body-weight drop >2% despite hydration (`references/durability_strength.md` → Heat Adaptation → Monitoring & Abort Criteria).
-
-For the full analysis framework including session rating, common issues, and load analysis, see `references/workout_analysis.md`.
+- **VO2max session, RPE/HR gate:** RPE ≥9 on the work intervals, or HR below the expected VO2max range → the next VO2max session drops one progression level (`references/block_templates.md` → VO2max Block).
+- **Long ride (>90 min), durability:** NP of the final third against the first third. A meaningful decline flags a durability limiter (`references/durability_strength.md` → Durability). Track it especially for `gravel_endurance` goals.
+- **Heat-adaptation block active, abort criteria:** HR drift >10 bpm at matched power across consecutive sessions, RPE +2 at matched power, or body-weight drop >2% despite hydration (`references/durability_strength.md` → Heat Adaptation → Monitoring & Abort Criteria). The script cannot see this overlay, so check it yourself.
 
 ### Error Handling
 
-- **Authentication (401)**: Tell user to check their API key at https://intervals.icu/settings. Verify `.env` has correct `INTERVALS_ICU_API_KEY`.
-- **Not found (404)**: Invalid activity ID. Ask user to verify the URL or ID. Check for copy-paste errors (missing `i` prefix, extra characters).
-- **Rate limited (429) / Server error (5xx)**: The script retries automatically (3 attempts with backoff). If it still fails, wait a few minutes and try again.
-- **Network/timeout**: Check internet connectivity. Retry once. If persistent, fall back to manual data entry.
-- **Script crash (traceback)**: Show the stderr output to the user. Common causes: missing `requests` package (`pip install requests`), malformed `.env` file, Python version < 3.9.
-- **Empty/missing data**: If script returns empty intervals, streams, or peaks, note what's missing in the analysis. Partial data is still useful — analyze what's available.
+- **Authentication (401)**: check the API key at https://intervals.icu/settings and `INTERVALS_ICU_API_KEY` in `.env`.
+- **Not found (404)**: invalid activity ID. Check for a missing `i` prefix or extra characters.
+- **Not readable (Strava)**: see the fallback in Step 2. A retry does not help.
+- **Rate limited (429) / Server error (5xx)**: the client retries 3 times with backoff. If it still fails, wait a few minutes.
+- **Network/timeout**: check the connection and retry once, then use manual data entry.
+- **HTTP 403 `error code: 1010`**: Cloudflare rejected the client name. The scripts send `cycling-fitness-coach/1.0`. Check that no code path bypasses `api_client.py`.
+- **Empty/missing data**: say what is missing and analyse what is there.
 
 ---
 
 ## Weekly Training Summary
 
-When user asks "weekly summary", "how was my week", or "training summary":
+For numbers only ("weekly summary", "training summary"): run `python3 scripts/coach.py week` and present volume, load, zone distribution and peak powers. Do not save a review.
 
-**Step 1:** Run weekly summary:
-```bash
-python scripts/intervals_icu_api.py --weekly-summary -o summary.json
-```
+For the last 7 days with W/kg categories and rider type, use `python3 scripts/intervals_icu_api.py --weekly-summary --use-athlete-profile -o summary.json`:
+- `week_peaks`: peak watts per duration.
+- `power_profile`: W/kg, category and rider type. It needs the athlete's weight. If it is absent, leave those columns out and say why.
 
-**Step 2:** Present aggregated view:
-```
-## Weekly Training Summary: {date_range}
-
-**Volume**: {X} hours | {X} km | {X} activities ({X} training / {X} rest days)
-**Load**: Total TSS: {X} | Avg IF: {X.XX} | Total kJ: {X}
-**Zone Distribution** (by time): Z1 {X}% | Z2 {X}% | Z3 {X}% | Z4 {X}% | Z5+ {X}%
-
-### Power Profile (if peaks available)
-| Duration | Best | W/kg | Category |
-|----------|------|------|----------|
-| 5s | {X}W | {X} | {cat} |
-| 1min | {X}W | {X} | {cat} |
-| 5min | {X}W | {X} | {cat} |
-| 20min | {X}W | {X} | {cat} |
-Rider type: {sprinter/time_trialist/pursuiter/all_rounder}
-```
-
-Power Profile data sources:
-- `result["week_peaks"]` — peak watts per duration (always present when any power curve was fetched)
-- `result["power_profile"]` — W/kg, category, rider type (only present when weight was supplied; run with `--use-athlete-profile` to auto-fetch weight from intervals.icu)
-- If `power_profile` is absent, omit the W/kg and Category columns and note that weight is needed for full analysis.
-
-**Step 3:** If FTP update suggested by auto-detection, flag it:
+If auto-detection suggests an FTP update, flag it and never apply it directly:
 ```
 FTP Update Flagged: 20min best {X}W → provisional estimate {X}W (+{X}% vs current {FTP}W)
-⚠ Unpaced training peak — schedule a dedicated FTP test to confirm before changing FTP. Do not apply directly.
+⚠ Unpaced training peak. Schedule a dedicated FTP test to confirm before you change FTP.
 ```

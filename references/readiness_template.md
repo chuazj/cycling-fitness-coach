@@ -4,6 +4,8 @@ Canonical rendering rules for the wellness/readiness output block shared by the 
 
 **Why this file exists:** both workflows render the same set of WHOOP-sourced metrics (Recovery / Sleep / HRV / RHR / Respiration / SpO2 / TSB / Subjective). When a new wellness metric is added, the per-metric rendering line and its threshold legend must be updated **once here**, not in two workflow files.
 
+`coach.py today` and `coach.py week` already print these metrics. Use this file for the full block or to change it.
+
 The two workflows differ in *framing* (Mid-Week shows a single-day verdict + ceiling; Weekly Review shows a trend) and in the *script output schema* they consume (`--readiness-check` vs `--wellness 14`). Each workflow keeps its workflow-specific header section; both use this file for the per-metric body.
 
 ## Sub-prompt contract

@@ -16,6 +16,7 @@ Usage:
 
 import argparse
 import json
+import math
 import os
 import sys
 from collections import Counter
@@ -30,7 +31,7 @@ if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
 
 # Import from sibling module
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from intervals_icu_api import IntervalsIcuClient, load_env, parse_power_curve
+from intervals_icu_api import IntervalsIcuClient, _is_cycling, is_blocked, load_env, parse_power_curve
 
 
 # ---------------------------------------------------------------------------
@@ -42,13 +43,42 @@ ATL_DAYS = 7   # Acute Training Load time constant
 
 
 def _ewa_constant(days):
-    """Discrete EWA constant (1/n).
+    """Daily EWA constant 1-exp(-1/n), the form intervals.icu uses.
 
-    Matches the intervals.icu PMC discrete formulation. Differs slightly
-    (~7% at n=7) from the continuous 1-exp(-1/τ) form some sources cite.
-    Using 1/n keeps CTL/ATL values consistent with what users see in intervals.icu.
+    Checked 2026-12-24 against 158 zero-load days in its wellness feed: CTL decays by
+    exactly exp(-1/42) and ATL by exp(-1/7). The earlier 1/n form ran ATL up to 1.6 off.
     """
-    return 1.0 / days
+    return 1 - math.exp(-1.0 / days)
+
+
+def server_load(client, oldest, newest):
+    """Daily fitness records from intervals.icu as {date: record}, or {} when unavailable.
+
+    Preferred over recomputing: it has the athlete's full history (no cold start from
+    zero) and it includes Strava-synced rides that the activity API withholds.
+    """
+    newest = min(newest, datetime.now())
+    try:
+        records = client.get_wellness(oldest.strftime("%Y-%m-%d"), newest.strftime("%Y-%m-%d"))
+        return {w["id"]: w for w in records if w.get("ctl") is not None and w.get("atl") is not None}
+    except RuntimeError as e:
+        print(f"WARNING: server fitness data unavailable, computing locally: {e}", file=sys.stderr)
+        return {}
+
+
+def _apply_server_load(pmc, all_days, server):
+    """Overlay server CTL/ATL/load on a locally computed PMC. Returns (pmc, all_days)."""
+    history = [
+        {"date": ds, "tss": round(w.get("ctlLoad") or 0, 1),
+         "ctl": round(w["ctl"], 1), "atl": round(w["atl"], 1), "tsb": round(w["ctl"] - w["atl"], 1),
+         "acwr": round(w["atl"] / w["ctl"], 2) if w["ctl"] > 0 else None}
+        for ds, _ in all_days if (w := server.get(ds))
+    ]
+    if not history:
+        return {**pmc, "load_source": "computed"}, all_days
+    all_days = [(ds, (server[ds].get("ctlLoad") or 0) if ds in server else tss) for ds, tss in all_days]
+    last = {k: history[-1][k] for k in ("ctl", "atl", "tsb", "acwr")}
+    return {**last, "history": history, "load_source": "intervals.icu"}, all_days
 
 
 def compute_pmc(daily_tss, initial_ctl=0.0, initial_atl=0.0):
@@ -120,7 +150,7 @@ def extract_peak_powers(activities, client):
 
     Fetches power curves from top-TSS activities in parallel (up to 8, 4 concurrent).
     """
-    powered = [a for a in activities if a.get("icu_training_load") and a.get("icu_training_load") > 0]
+    powered = [a for a in activities if (a.get("icu_training_load") or 0) > 0 and _is_cycling(a)]
     if not powered:
         return {}
 
@@ -184,8 +214,8 @@ def bootstrap(client, days):
 
     all_days = _aggregate_daily_tss(activities, oldest.date(), newest.date())
 
-    # Compute PMC
-    pmc = compute_pmc(all_days)
+    pmc, all_days = _apply_server_load(compute_pmc(all_days), all_days,
+                                       server_load(client, oldest, newest))
 
     # Weekly TSS average (last 4 weeks, or fewer if history is shorter).
     # days=27 (not 28) because `ds >= four_weeks_ago` is inclusive on both ends —
@@ -221,6 +251,8 @@ def bootstrap(client, days):
         "date": newest.strftime("%Y-%m-%d"),
         "days_analyzed": days,
         "activities_found": len(activities),
+        "strava_blocked": sum(1 for a in activities if is_blocked(a)),
+        "load_source": pmc["load_source"],
         "ctl": pmc["ctl"],
         "atl": pmc["atl"],
         "tsb": pmc["tsb"],
@@ -245,13 +277,15 @@ def weekly_update(client, week_num, plan_start, prev_ctl, prev_atl, planned_tss,
 
     activities = client.list_activities(
         oldest=week_start.strftime("%Y-%m-%d"),
-        newest=(week_end + timedelta(days=1)).strftime("%Y-%m-%d"),
+        newest=week_end.strftime("%Y-%m-%d"),
     )
 
     all_days = _aggregate_daily_tss(activities, week_start.date(), week_end.date())
 
-    # Compute updated PMC from previous values
-    pmc = compute_pmc(all_days, initial_ctl=prev_ctl, initial_atl=prev_atl)
+    # Previous values seed the local fallback only
+    pmc, all_days = _apply_server_load(
+        compute_pmc(all_days, initial_ctl=prev_ctl, initial_atl=prev_atl), all_days,
+        server_load(client, week_start, week_end))
 
     # Actual TSS breakdown
     actual_tss = {ds: round(tss, 1) for ds, tss in all_days if tss > 0}
@@ -281,6 +315,8 @@ def weekly_update(client, week_num, plan_start, prev_ctl, prev_atl, planned_tss,
         "planned_tss": {**planned_tss, "total": planned_total},
         "actual_tss": {**actual_tss, "total": actual_total},
         "completion_rate": completion,
+        "strava_blocked": sum(1 for a in activities if is_blocked(a)),
+        "load_source": pmc["load_source"],
         "ctl": pmc["ctl"],
         "atl": pmc["atl"],
         "tsb": pmc["tsb"],
