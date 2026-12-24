@@ -11,7 +11,7 @@ Command examples for every script in the skill. Workflows generally embed the sp
 # Briefs: fetch everything one request needs, apply the coaching rules, print compact Markdown
 python3 scripts/coach.py ride latest --rpe 7          # or an activity ID or URL
 python3 scripts/coach.py ride threshold              # newest ride of a type: threshold, vo2max, sweet-spot, over-under, ftp-test, endurance, recovery
-python3 scripts/coach.py ride --fit ride.fit --ftp 200 --weight 70
+~/.venvs/cycling/bin/python scripts/coach.py ride --fit ride.fit --ftp 200 --weight 70   # needs fitparse
 python3 scripts/coach.py today                        # readiness, load, plan week, next session
 python3 scripts/coach.py week --start 2026-07-13      # any date in the week
 

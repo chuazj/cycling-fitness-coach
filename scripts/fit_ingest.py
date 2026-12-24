@@ -41,7 +41,8 @@ def _import_fitparse():
     except ImportError:
         raise RuntimeError(
             "fit ingest needs the 'fitparse' package — install it with: "
-            "pip install fitparse"
+            "pip install fitparse, in a virtual environment (references/setup.md, Dependencies). "
+            "If ~/.venvs/cycling exists, run this command again with ~/.venvs/cycling/bin/python"
         )
 
 

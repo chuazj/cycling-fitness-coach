@@ -16,10 +16,10 @@
     {
       "id": 2,
       "prompt": "I have 4 hours this week for cycling training. What should I do?",
-      "expected_output": "Asks about current FTP/goals or uses known values, provides structured weekly plan using Training Recommendation template with specific sessions and power targets",
+      "expected_output": "Asks about current FTP/goals or uses known values, provides a structured weekly plan with the parts of the Training Recommendation template, specific sessions and power targets",
       "files": [],
       "expectations": [
-        "Output uses the Training Recommendation template format",
+        "Output has the parts of the Training Recommendation template (workflows/advise.md): current state, week table, key focus, what to watch for, fuel",
         "Sessions include power targets in both watts and %FTP",
         "Total session time fits within the 4-hour constraint"
       ]
@@ -50,9 +50,9 @@
     },
     {
       "id": 5,
-      "prompt": "How did my outdoor ride go? https://intervals.icu/activities/i126468510",
+      "prompt": "How did my outdoor ride go? It never synced, so here is the .fit file. My FTP is 200 W and I weigh 70 kg.",
       "expected_output": "Checks the ESTIMATED POWER line of the coach.py brief, caveats all power-based analysis, focuses feedback on HR, RPE, duration, and cadence instead",
-      "files": [],
+      "files": ["evals/files/morning_loop.fit"],
       "expectations": [
         "Checks the DATA WARNING and ESTIMATED POWER lines in the coach.py brief",
         "Caveats or disclaims power-based metrics if power is estimated",
@@ -61,7 +61,7 @@
     },
     {
       "id": 6,
-      "prompt": "Did I keep my recovery ride easy enough? https://intervals.icu/activities/i126468520",
+      "prompt": "Did I keep my recovery ride easy enough? https://intervals.icu/activities/i139372895",
       "expected_output": "Checks zone distribution for Z1 dominance, flags any Z3+ time, assesses recovery quality based on HR and power staying below 55% FTP",
       "files": [],
       "expectations": [

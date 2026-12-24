@@ -20,7 +20,7 @@ Steps 6 and 7 change FUTURE state, so neither acts silently. If zones are unvali
 
 **Step 2: Data quality first.** Obey every `WARNING`, `DATA WARNING` and `ESTIMATED POWER` line before you interpret numbers.
 
-**Fallback: activity not on intervals.icu.** Rides that reach intervals.icu only through Strava are not readable through its API. The brief says so. Offer both fixes: connect the recording source (Zwift, Garmin, Wahoo) directly in intervals.icu, or analyse the local file with `python3 scripts/coach.py ride --fit <ride.fit> --ftp <FTP> --weight <W>` (needs `pip install fitparse` in a virtual environment).
+**Fallback: activity not on intervals.icu.** Rides that reach intervals.icu only through Strava are not readable through its API. The brief says so. Offer both fixes: connect the recording source (Zwift, Garmin, Wahoo) directly in intervals.icu, or analyse the local file with `~/.venvs/cycling/bin/python scripts/coach.py ride --fit <ride.fit> --ftp <FTP> --weight <W>` (setup: `references/setup.md`, Dependencies).
 
 **Step 3: Coaching analysis.** Use the reply template in SKILL.md → Ride. Score with `references/workout_analysis.md` → Session Rating Framework (the brief prints it). Always emit the Ride Card with at most 4 lines. The Takeaway is the headline of the analysis, not a separate verdict.
 

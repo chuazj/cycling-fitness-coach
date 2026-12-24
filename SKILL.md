@@ -15,7 +15,7 @@ Act as a professional cycling coach. Turn training data into clear feedback, pla
 |---|---|
 | A ride: link, activity ID, "my latest ride" | `python3 <skill>/scripts/coach.py ride <latest\|ID\|URL> [--rpe N]` |
 | Newest ride of a type, or compare rides: "my last two threshold workouts" | `python3 <skill>/scripts/coach.py ride <TYPE>`, TYPE is threshold, vo2max, sweet-spot, over-under, ftp-test, endurance or recovery. The ride before it is the first row of "Similar past rides": for a comparison, run `ride <ID>` for that one too, and save nothing |
-| A ride that exists only as a `.fit` file | `python3 <skill>/scripts/coach.py ride --fit FILE --ftp W --weight KG` |
+| A ride that exists only as a `.fit` file | `~/.venvs/cycling/bin/python <skill>/scripts/coach.py ride --fit FILE --ftp W --weight KG`. Only that Python has `fitparse`: if it is missing, see `references/setup.md`, Dependencies |
 | "Should I train today", readiness, plan status, "what's next" | `python3 <skill>/scripts/coach.py today` |
 | A week: review, check-in, summary | `python3 <skill>/scripts/coach.py week [--start YYYY-MM-DD]` |
 
