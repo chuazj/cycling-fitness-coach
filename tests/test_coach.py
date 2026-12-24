@@ -74,6 +74,12 @@ class PlanCase(unittest.TestCase):
 
 
 class TestPlan(PlanCase):
+    def test_mixed_vo2max_row_takes_the_target_above_ftp(self):
+        with open(self.path, "w", encoding="utf-8") as f:
+            f.write(PLAN.replace("Threshold | 60 min | 3x10 @ 97-100%", "VO2max sharpener | 60 min | SS 2x10 @ 88% + 2x3 @ 108-112%"))
+        rows = coach.load_plan(self.path, date(2026, 7, 14))["rows"]
+        self.assertEqual([r["pct"] for r in rows if r["pct"]], [(108, 112), (90, 90)])
+
     def test_rows(self):
         thr, rest, ss, test = self.plan["rows"]
         self.assertEqual((thr["date"], thr["pct"], thr["tss"], thr["minutes"]), (date(2026, 7, 14), (97, 100), 70, 60))
@@ -140,6 +146,12 @@ class TestIntervals(unittest.TestCase):
         self.assertIn("164/160W", text)
         self.assertIn("Within 3%: 0/2", text)
 
+    def test_mixed_vo2max_session_uses_the_reps_above_ftp(self):
+        laps = [lap(0, 164, 600), lap(1, 165, 600), lap(2, 203, 180), lap(3, 95, 180), lap(4, 209, 180)]
+        self.assertEqual([r["lap_index"] for r in coach.main_set(laps, "vo2max", 186)], [2, 4])
+        self.assertEqual([r["lap_index"] for r in coach.main_set(laps, "sweet-spot", 186)], [0, 1])
+        self.assertEqual([r["lap_index"] for r in coach.main_set(laps, "vo2max", 205)], [0, 1])  # fewer than 2 reps above FTP
+
     def test_drift_prefers_matched_reps(self):
         reps = coach.main_set(self.laps)
         self.assertEqual(coach.best_drift("sweet-spot", reps, {"cardiac_drift": 13.7}), (4.1, "first vs last work rep"))
@@ -185,17 +197,29 @@ class TestFitBrief(unittest.TestCase):
         meta = {"name": "Morning loop", "sport_type": "Ride", "start_date_local": "2026-07-14T07:00:00", "distance_m": 30000,
                 "moving_time_s": 3600, "elapsed_time_s": 3840, "device_watts": True, "trainer": False,
                 "laps": [lap(0, 150, 1800, 145), lap(1, 160, 2040, 145)]}
-        args = argparse.Namespace(fit="x.fit", ftp=200, weight=70, rpe=5, target="latest")
-        with patch.object(fit_ingest, "parse_fit", return_value=(records, meta)), patch.object(coach, "load_plan", return_value=None), \
-                patch.dict(os.environ, {"CYCLING_VAULT_PATH": "/nonexistent"}), contextlib.redirect_stdout(io.StringIO()) as out:
-            coach.cmd_ride(args, date(2026, 7, 15))
-        text = out.getvalue()
+        text = self.brief(fit_ingest, records, meta)
         self.assertIn("Morning loop", text)
         self.assertIn("DATA WARNING: heart_rate_stuck", text)
         self.assertIn("1h 00m + 4min stopped (lap times include the stops)", text)
         self.assertIn("HR avg - max -", text)
         self.assertNotIn("Cardiac drift", text)
         self.assertIn("No plans/active_plan.md", text)
+        self.assertIn("FTP 200W (--ftp)", text)
+        records = [{**r, "watts": None} for r in records]
+        meta["device_watts"] = False
+        text = self.brief(fit_ingest, records, meta)
+        self.assertIn("Score guide (no power: effort against intent)", text)
+        self.assertIn("7-8 = Threshold, VO2max", text)
+        self.assertIn("NO SCORE YET: the intent of the ride not known", text)
+        self.assertIn("NO SCORE YET: RPE not known", self.brief(fit_ingest, records, {**meta, "name": "Z2 endurance"}, rpe=None))
+        self.assertNotIn("NO SCORE YET", self.brief(fit_ingest, records, {**meta, "name": "Z2 endurance"}))
+
+    def brief(self, fit_ingest, records, meta, rpe=5):
+        args = argparse.Namespace(fit="x.fit", ftp=200, weight=70, rpe=rpe, target="latest")
+        with patch.object(fit_ingest, "parse_fit", return_value=(records, meta)), patch.object(coach, "load_plan", return_value=None), \
+                patch.dict(os.environ, {"CYCLING_VAULT_PATH": "/nonexistent"}), contextlib.redirect_stdout(io.StringIO()) as out:
+            coach.cmd_ride(args, date(2026, 7, 15))
+        return out.getvalue()
 
 
 class TestIncompleteRide(PlanCase):
@@ -433,6 +457,7 @@ class TestReferences(unittest.TestCase):
     def test_fuel_cue_score_guide_and_audit(self):
         self.assertNotEqual(coach.fuel_cue(30, "recovery"), coach.fuel_cue(180, "endurance"))
         self.assertEqual(coach.score_guide().count(" = "), 5)
+        self.assertEqual(coach.score_guide(False).count(" = "), 5 + 6)  # 5 scores, 6 RPE bands
         self.assertGreater(len(coach.audit_due(date(2030, 1, 1))), 3)
         self.assertEqual(coach.audit_due(date(2020, 1, 1)), [])
 

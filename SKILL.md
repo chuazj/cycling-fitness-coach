@@ -62,7 +62,7 @@ EOF
 - When the RPE arrives later, run `save-ride <ID> --rpe N` without `--text`.
 - **Proposed cascade** in the brief: show it and ask yes / no / modify. Edit future plan rows only after the answer (`workflows/analyze.md`, Step 7).
 - **FTP TEST DETECTED:** follow the FTP Change Gate (`workflows/analyze.md`, Step 6). Never change FTP without a yes.
-- **ESTIMATED POWER:** use HR, duration and RPE only. Replace Load and Zone time with HR and distance, give no score for intervals, and save with the score for effort against intent.
+- **ESTIMATED POWER:** use HR, duration and RPE only. Replace Load and Zone time with HR and distance, and do not rate intervals. Score effort against intent with the guide in the brief. On `NO SCORE YET`, ask for what is missing, give no score and do not save before the answer.
 
 ### Today
 

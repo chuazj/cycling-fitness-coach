@@ -54,6 +54,7 @@ Catalogued for completeness. The 8 `wired` rows below are cheap one-line sharpen
 | Rule | Source § | Class | Trigger | Surface point | Status |
 |---|---|---|---|---|---|
 | Estimated-power analysis caveat | `workout_analysis.md` → Power Data Confidence | coach-internal | Activity has no power meter (estimated power) | `analyze.md` Analysis Checklist — sharpened | wired |
+| Score without power: effort against intent, no score before RPE and intent are known | `workout_analysis.md` → Execution Score (1-5) | coach-internal | Activity has no power meter (estimated power) | `coach.py ride` Checks; `analyze.md` Step 3, HR-only variant | wired |
 | Ramp-test FTP individual variation | `block_templates.md` → FTP Test Protocols → Ramp Test | athlete-facing | Interpreting a ramp-test FTP estimate | `analyze.md` Step 6 — sharpened | wired |
 | Post-FTP-test protocol (2–3 days easy) | `workout_analysis.md` → FTP Test Post-Test Workflow | athlete-facing | An FTP test was detected and propagated | `analyze.md` Step 6 change summary — sharpened | wired |
 | Polarized minimum-volume gate | `block_templates.md` → Polarized Block intro | coach-internal | Athlete <6 h/week considering a Polarized block | `plan.md` Step 5 Checks applied — sharpened | wired |

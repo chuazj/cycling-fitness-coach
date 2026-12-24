@@ -121,15 +121,17 @@ def load_plan(path=None, today=None):
             for line, c in list(zip(lines, rows))[2:]:
                 if len(c) < 7:
                     continue
-                pct = re.search(r"@\s*(\d+)(?:\s*-\s*(\d+))?\s*%", c[3])
+                kind, pcts = session_type(c[1]), re.findall(r"@\s*(\d+)(?:\s*-\s*(\d+))?\s*%", c[3])
+                # A VO2max row can also hold sweet spot reps: its target is the one at or above FTP
+                pct = next((p for p in pcts if kind == "vo2max" and int(p[0]) >= 100), pcts[0] if pcts else None)
                 mins = re.search(r"(?:(\d+)\s*-\s*)?(\d+)\s*min", c[2])
                 plan["rows"].append({
                     "line": line, "week": n, "day": c[0], "session": c[1], "interval": c[3],
                     "date": _row_date(c[0], ws, start or today or date.today()),
                     "minutes": (int(mins[1] or mins[2]) + int(mins[2])) / 2 if mins else None,
-                    "pct": (int(pct[1]), int(pct[2] or pct[1])) if pct else None,
+                    "pct": (int(pct[0]), int(pct[1] or pct[0])) if pct else None,
                     "tss": _num(c[4]), "zwo": c[5], "status": c[6], "keystone": "KEYSTONE" in c[1] + c[3],
-                    "type": session_type(c[1]), "rest": bool(re.match(r"(rest|off)\b", c[1], re.I))})
+                    "type": kind, "rest": bool(re.match(r"(rest|off)\b", c[1], re.I))})
         elif title.startswith("Block Structure"):
             plan["targets"] = {int(c[0]): (c[1], _num(c[3])) for c in rows[2:] if c[0].isdigit() and len(c) > 3}
         elif title.startswith("Peak Power Trends"):
@@ -271,10 +273,15 @@ def fuel_cue(minutes, kind):
     return cues[i]
 
 
-def score_guide():
-    """Execution Score table of references/workout_analysis.md (its single source) on one line."""
+def score_guide(measured=True):
+    """Execution Score table of references/workout_analysis.md (its single source) on one line. Without power: its last column and the RPE table."""
     with open(os.path.join(ROOT, "references", "workout_analysis.md"), encoding="utf-8") as f:
-        return " · ".join(f"{n} = {text}" for n, text in re.findall(r"^\| ([1-5]) \| (.+?) \|", f.read(), re.M))
+        text = f.read()
+    guide = " · ".join(f"{n} = {power if measured else effort}" for n, power, effort in re.findall(r"^\| ([1-5]) \| (.+?) \| (.+?) \|$", text, re.M))
+    if measured:
+        return guide
+    rpe = re.findall(r"^\| ([\d-]+) \| .+? \| (.+?) \|$", text.partition("\n## Session RPE")[2], re.M)
+    return guide + ". RPE by session: " + " · ".join(f"{n} = {session}" for n, session in rpe)
 
 
 def n0(x, digits=0):
@@ -288,13 +295,16 @@ def table(head, rows):
 
 # --- ride -------------------------------------------------------------------
 
-def main_set(laps):
-    """Work reps: laps above 75% of the hardest lap and at least half as long as the longest of those."""
+def main_set(laps, kind=None, ftp=None):
+    """Work reps: laps above 75% of the hardest lap and at least half as long as the longest of those.
+    VO2max session: only laps at or above FTP when there are two or more, so sweet spot reps in a mixed session do not count."""
     work = [l for l in laps if (l.get("average_watts") or 0) > 0 and l["moving_time"] >= 20 and l.get("type") != "RECOVERY"]
     if len(work) < 2:
         return []
     top = max(l["average_watts"] for l in work)
     hard = [l for l in work if l["average_watts"] >= 0.75 * top]
+    above = [l for l in hard if kind == "vo2max" and ftp and l["average_watts"] >= ftp]
+    hard = above if len(above) > 1 else hard
     longest = max(l["moving_time"] for l in hard)
     reps = [l for l in hard if l["moving_time"] >= 0.5 * longest]
     return reps if len(reps) > 1 else []
@@ -493,9 +503,9 @@ def ride_data(args, today):
         records = pool.submit(client.get_wellness, str(day - timedelta(days=14)), str(day)) if client else None
         before = pool.submit(_laps, client, past[0]["id"]) if past and kind in INTERVAL_TYPES else None
         ready, eftp = ready.result() if ready else {}, eftp_of(records.result()) if records else None
-        past_reps = main_set(before.result()) if before else []
+        past_reps = main_set(before.result(), session_type(past[0].get("name")), r["ftp_reference"]) if before else []
     mismatch = bool(row and named and named != row["type"])
-    reps = main_set(r["laps"])
+    reps = main_set(r["laps"], kind, r["ftp_reference"])
     drift, how = best_drift(kind, reps, m)
     tss, if_, zones = m.get("tss"), m.get("intensity_factor"), m.get("zone_percent")
     z4_min = sum(v for k, v in (m.get("zone_seconds") or {}).items() if k[1:2].isdigit() and int(k[1]) >= 4) / 60
@@ -620,7 +630,7 @@ def cmd_ride(args, today):
     nxt = next((r for r in plan["rows"] if r["date"] and r["date"] > d["day"] and not r["rest"]), None) if d["covered"] else None
     if nxt:
         print(f"Next planned: {nxt['date']:%a %d %b} {nxt['session']} ({nxt['interval']}). Fuel: {fuel_cue(nxt['minutes'] or 60, nxt['type'])}")
-    print("\n## Checks\n- " + ftp_line(plan, d["r"]["ftp_reference"], d["eftp"], d["day"]))
+    print("\n## Checks\n- " + ftp_line(plan, d["r"]["ftp_reference"], d["eftp"], d["day"], "--ftp" if args.ftp else "intervals.icu"))
     no_if = d["rpe"] and f"{d['rpe']}, no IF to compare it with"
     print(f"- RPE: {rpe_check(d['rpe'], m.get('intensity_factor')) or no_if or 'not given, ask for it (1-10)'}")
     t = m.get("ftp_test") or {}
@@ -634,6 +644,10 @@ def cmd_ride(args, today):
         print("- Durability limiter: final-third power fell 5% or more (references/durability_strength.md).")
     if d["measured"]:
         print(f"- Score guide: {score_guide()}")
+    else:
+        print(f"- Score guide (no power: effort against intent{', ' + d['kind'] if d['kind'] else ''}): {score_guide(False)}")
+        if gaps := [x for x, known in (("the intent of the ride", d["kind"]), ("RPE", d["rpe"])) if not known]:
+            print(f"- NO SCORE YET: {' and '.join(gaps)} not known. Unless the athlete already told you, ask: give no score and save no review before the answer.")
     old = existing_review(d["day"], a["name"], a["id"])
     print(f"- Vault note: {'ALREADY SAVED as ' + os.path.basename(old) + ', do not save again unless asked' if old else 'not saved yet'}")
     if d["ready"] and (today - d["day"]).days > 7:
@@ -850,7 +864,8 @@ def week_data(args, today):
     with ThreadPoolExecutor(4) as pool:
         laps = list(pool.map(lambda a: _laps(client, a["id"]), hard))
     planned_pct = {r["date"]: r["pct"] for r in plan["rows"]} if covered else {}
-    sets = [(f"{_day(a):%a}", reps, planned_pct.get(_day(a))) for a, l in zip(hard, laps) if (reps := main_set(l))]
+    ftp = _profile_ftp(client)
+    sets = [(f"{_day(a):%a}", reps, planned_pct.get(_day(a))) for a, l in zip(hard, laps) if (reps := main_set(l, session_type(a.get("name")), ftp))]
     rows, missed, light, table_rows, used = [], [], 0, [], set()
     for r in plan["rows"] if covered else []:
         if not r["date"] or not ws <= r["date"] <= we or r["rest"]:
@@ -884,7 +899,6 @@ def week_data(args, today):
         past = [b["icu_efficiency_factor"] for b in rides if _day(b) < ws and kind and session_type(b.get("name")) == kind and b.get("icu_efficiency_factor")]
         if ef and past and sum(past) / len(past) / ef > 1.05:
             hr_up.append((a["name"], (sum(past) / len(past) / ef - 1) * 100))
-    ftp = _profile_ftp(client)
     eftps = [eftp_of([w for i, w in sorted(well.items()) if i <= str(upto - timedelta(days=b))]) for b in (0, 14)]
     reviews = [r for r in reviews_of(quiet=False) if r["date"] <= str(we)]
     rpe = summarize(reviews, vault_dir(), 2) if reviews else {}

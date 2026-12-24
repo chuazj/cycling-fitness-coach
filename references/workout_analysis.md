@@ -359,13 +359,15 @@ For FTP estimation formulas and individual variation ranges, see `references/tra
 
 ### Execution Score (1-5)
 
-| Score | Description |
-|-------|-------------|
-| 5 | All intervals within 2% of target, perfect pacing |
-| 4 | 90%+ intervals hit target, minor pacing issues |
-| 3 | Most intervals close, some missed targets |
-| 2 | Struggled significantly, multiple missed intervals |
-| 1 | Unable to complete, major issues |
+| Score | Description | Without power: effort against intent |
+|-------|-------------|--------------------------------------|
+| 5 | All intervals within 2% of target, perfect pacing | RPE in the range for the session, planned duration within 15% |
+| 4 | 90%+ intervals hit target, minor pacing issues | RPE 1 point outside the range, planned duration within 15% |
+| 3 | Most intervals close, some missed targets | RPE 2 points outside the range, or duration 15-30% off plan |
+| 2 | Struggled significantly, multiple missed intervals | RPE 3 or more points outside the range, or duration over 30% off plan |
+| 1 | Unable to complete, major issues | Unable to complete, major issues |
+
+**Without power** (`power_data_quality: estimated`), use the last column. The plan row, the session type in the ride name or the athlete gives the intent. The range is in the Session RPE table below. Without a planned duration, judge RPE only. If the intent or the RPE is not known, ask first: give no score and save no review before the answer.
 
 ### Adaptation Signals
 

@@ -24,7 +24,7 @@ Steps 6 and 7 change FUTURE state, so neither acts silently. If zones are unvali
 
 **Step 3: Coaching analysis.** Use the reply template in SKILL.md → Ride. Score with `references/workout_analysis.md` → Session Rating Framework (the brief prints it). Always emit the Ride Card with at most 4 lines. The Takeaway is the headline of the analysis, not a separate verdict.
 
-**HR-only variant** (`ESTIMATED POWER`): the card shows `Effort: Avg HR · Max HR · HR-zone estimate` and `Distance · elevation` instead of Load and Zone time. Judge effort level, cardiac response and duration. Do not rate intervals and do not discuss FTP. State that NP, IF, TSS and zones are unreliable. RPE matters most here, so ask for it.
+**HR-only variant** (`ESTIMATED POWER`): the card shows `Effort: Avg HR · Max HR · HR-zone estimate` and `Distance · elevation` instead of Load and Zone time. Judge effort level, cardiac response and duration. Do not rate intervals and do not discuss FTP. State that NP, IF, TSS and zones are unreliable. RPE matters most here: without RPE and the intent of the ride, give no score and save nothing before the answer (`references/workout_analysis.md` → Execution Score).
 
 **Step 4: Save the review.** `coach.py save-ride` (SKILL.md → Ride) writes the note once and complete: file name, frontmatter with the WHOOP values of that morning, tables and your text. It refuses to replace an existing review. `rpe` may stay empty until the athlete answers, then `save-ride <ID> --rpe N` fills it. Naming and frontmatter: `references/obsidian_templates.md`. Empty `whoop_*` values are correct only when WHOOP did not sync that day.
 
@@ -103,7 +103,7 @@ If the API is unavailable, ask for screenshots or pasted stats.
 
 **Checks applied** (registry: `references/rule_registry.md`). The brief prints the first two when they fire:
 
-- **VO2max session, RPE/HR gate:** RPE ≥9 on the work intervals, or HR below the expected VO2max range → the next VO2max session drops one progression level (`references/block_templates.md` → VO2max Block).
+- **VO2max session, RPE/HR gate:** RPE ≥9 on the work intervals, or HR below the expected VO2max range → the next VO2max session drops one progression level (`references/block_templates.md` → VO2max Block). The brief judges the reps at or above FTP, so sweet spot reps in a mixed session do not count.
 - **Long ride (>90 min), durability:** NP of the final third against the first third. A meaningful decline flags a durability limiter (`references/durability_strength.md` → Durability). Track it especially for `gravel_endurance` goals.
 - **Heat-adaptation block active, abort criteria:** HR drift >10 bpm at matched power across consecutive sessions, RPE +2 at matched power, or body-weight drop >2% despite hydration (`references/durability_strength.md` → Heat Adaptation → Monitoring & Abort Criteria). The script cannot see this overlay, so check it yourself.
 
