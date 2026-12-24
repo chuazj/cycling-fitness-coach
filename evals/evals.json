@@ -8,9 +8,9 @@
       "files": [],
       "expectations": [
         "Runs coach.py ride with the extracted ID",
-        "Output contains an execution rating (pass, warn, or fail)",
+        "Output contains an execution rating (1-5)",
         "Output contains an interval review section with per-lap breakdown",
-        "Asks for RPE (1-10) at the end of the analysis"
+        "Asks for RPE (1-10) at the end of the analysis, only if no RPE is stored with the ride"
       ]
     },
     {

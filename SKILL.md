@@ -47,7 +47,9 @@ EOF
 - **Takeaway:** [the single most important thing about this ride]
 
 ### Execution: [1-5]/5
-[Target against actual for the main set, in watts and % FTP]
+| Rep | Target | Actual | HR avg/max |
+|---|---|---|---|
+[one row per work lap of an interval session or test, in watts and % FTP. Group short equal reps in one row. No table for a steady ride]
 [What went well, what to improve, change against similar past rides and the likely cause]
 
 ### Next session
