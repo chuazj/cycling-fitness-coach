@@ -125,10 +125,10 @@
     {
       "id": 12,
       "prompt": "How did week 1 go? Let's review my training week",
-      "expected_output": "Runs pmc_calculator.py --weekly-update with plan context, compares planned vs actual TSS, applies adaptation decision trees from weekly_adaptation.md, proposes adjustments for next week",
+      "expected_output": "Runs coach.py week, compares planned vs actual TSS, applies adaptation decision trees from weekly_adaptation.md, proposes adjustments for next week",
       "files": [],
       "expectations": [
-        "Runs pmc_calculator.py --weekly-update",
+        "Runs coach.py week",
         "Compares planned vs actual TSS in a table",
         "Applies adaptation decision trees from weekly_adaptation.md",
         "Proposes adjustments for the next week"
