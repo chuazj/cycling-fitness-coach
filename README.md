@@ -308,7 +308,7 @@ The skill follows strict coaching process rules:
 python -m unittest discover tests -v
 ```
 
-730 tests across 9 files: pure function unit tests, mocked HTTP responses, CLI argument parsing, PMC integration, .fit file ingestion, ZWO linting, prediction tracker and coach.py tests. Expected runtime ~0.1s.
+732 tests across 9 files: pure function unit tests, mocked HTTP responses, CLI argument parsing, PMC integration, .fit file ingestion, ZWO linting, prediction tracker and coach.py tests. Expected runtime ~0.1s.
 
 ## Customization
 

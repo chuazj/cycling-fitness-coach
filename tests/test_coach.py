@@ -201,7 +201,7 @@ class TestFitBrief(unittest.TestCase):
 class TestIncompleteRide(PlanCase):
     """The brief, the saved note and the plan line must not show numbers that the ride cannot support."""
 
-    def brief_and_note(self, **changes):
+    def brief_and_note(self, past=(), newer=(), target="i1", **changes):
         ride = {"id": "i1", "name": "Threshold 2x15", "type": "Ride", "start_date_local": "2026-07-14T07:00:00", "moving_time": 3600,
                 "elapsed_time": 3600, "distance": 30000, "device_watts": True, "icu_average_watts": 150, "icu_weighted_avg_watts": 160,
                 "average_heartrate": 140, "max_heartrate": 160, **changes}
@@ -209,10 +209,11 @@ class TestIncompleteRide(PlanCase):
                          "get_intervals.return_value": [{"type": "WORK", "moving_time": 900, "elapsed_time": 900, "average_watts": w,
                                                                            "average_heartrate": 150, "max_heartrate": 160} for w in (180, 178)],
                          "get_streams.return_value": [{"type": "watts", "data": [150] * 3600}, {"type": "heartrate", "data": [140, 141] * 1800}]})
-        args = argparse.Namespace(fit=None, ftp=None, weight=None, rpe=7, target="i1", score=4, takeaway="Done", text=os.path.join(self.dir.name, "t.md"), force=False)
+        self.client = client
+        args = argparse.Namespace(fit=None, ftp=None, weight=None, rpe=7, target=target, score=4, takeaway="Done", text=os.path.join(self.dir.name, "t.md"), force=False)
         with open(args.text, "w", encoding="utf-8") as f:
             f.write("**Went well:** pace")
-        with patch.object(coach, "make_client", return_value=client), patch.object(coach, "list_rides", return_value=[ride]), \
+        with patch.object(coach, "make_client", return_value=client), patch.object(coach, "list_rides", return_value=[*newer, ride, *past]), \
                 patch.object(coach, "readiness_check", return_value={}), patch.object(coach, "load_plan", return_value=self.plan), \
                 patch.dict(os.environ, {"CYCLING_VAULT_PATH": self.dir.name}), contextlib.redirect_stdout(io.StringIO()) as out:
             coach.cmd_ride(args, date(2026, 7, 15))
@@ -230,6 +231,19 @@ class TestIncompleteRide(PlanCase):
         # A named test still gets its estimate, an unnamed ride is not guessed to be one.
         self.assertEqual(metrics.detect_ftp_test("FTP test", {"20min": 200}, 2400, None)["estimated_ftp_20min"], 190)
         self.assertIsNone(metrics.detect_ftp_test("Morning loop", {"20min": 200}, 2400, None))
+
+    def test_similar_rides_show_the_id(self):
+        text, _ = self.brief_and_note(past=[{"id": "i0", "name": "Threshold 2x15", "start_date_local": "2026-07-07T07:00:00", "moving_time": 3600}])
+        self.assertIn("| i0 | 2026-07-07 07:00 | Threshold 2x15 |", text)
+
+    def test_newest_ride_of_a_type(self):
+        newer = [{"id": "s1", "_note": "STRAVA", "start_date_local": "2026-07-15T18:00:00"},
+                 {"id": "i9", "name": "Z2 easy", "start_date_local": "2026-07-15T07:00:00", "moving_time": 3600}]
+        text, _ = self.brief_and_note(newer=newer, target="threshold")
+        self.assertEqual({c.args[0] for c in self.client.get_activity.call_args_list}, {"i1"})
+        self.assertIn("latest readable threshold ride, 2026-07-14: say so first", text)
+        with self.assertRaisesRegex(RuntimeError, "No readable vo2max ride"):
+            self.brief_and_note(newer=newer, target="vo2max")
 
     def test_estimated_power(self):
         text, note = self.brief_and_note(name="FTP test 2x15", device_watts=False, icu_ftp=188, icu_intensity=85, icu_training_load=70)

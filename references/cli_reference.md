@@ -4,12 +4,13 @@ Command examples for every script in the skill. Workflows generally embed the sp
 
 **Dependencies:** Python 3.9+, standard library only. The `.fit` ingest parse layer (`scripts/fit_ingest.py`) needs `fitparse` (see `references/setup.md`). Use `python3` on macOS/Linux and `python` on Windows.
 
-**Tests:** `python -m unittest discover tests -v` (730 tests across 9 files, runs in ~0.1s — run before AND after any script change).
+**Tests:** `python -m unittest discover tests -v` (732 tests across 9 files, runs in ~0.1s — run before AND after any script change).
 
 ## Coach (front door for all workflows)
 ```bash
 # Briefs: fetch everything one request needs, apply the coaching rules, print compact Markdown
 python3 scripts/coach.py ride latest --rpe 7          # or an activity ID or URL
+python3 scripts/coach.py ride threshold              # newest ride of a type: threshold, vo2max, sweet-spot, over-under, ftp-test, endurance, recovery
 python3 scripts/coach.py ride --fit ride.fit --ftp 200 --weight 70
 python3 scripts/coach.py today                        # readiness, load, plan week, next session
 python3 scripts/coach.py week --start 2026-07-13      # any date in the week

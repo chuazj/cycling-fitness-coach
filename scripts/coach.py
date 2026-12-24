@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One-call coaching briefs: fetch what a workflow needs, do the arithmetic, print it compactly.
 
-    coach.py ride [latest|ID|URL] [--rpe N] [--fit FILE --ftp W --weight KG]
+    coach.py ride [latest|TYPE|ID|URL] [--rpe N] [--fit FILE --ftp W --weight KG]
     coach.py today
     coach.py week [--start YYYY-MM-DD]
     coach.py save-ride [latest|ID|URL] --text FILE|- --score 1-5 --takeaway TEXT [--rpe N]
@@ -456,19 +456,21 @@ def ride_data(args, today):
         if not args.ftp or not args.weight:
             raise RuntimeError("--fit needs --ftp and --weight")
         client, r = None, analyze_local(*parse_fit(args.fit), args.ftp, args.weight)
-        rides, blocked = [], 0
+        rides, blocked, aid = [], 0, None
     else:
         client = make_client()
         with ThreadPoolExecutor(2) as pool:
             fut = pool.submit(list_rides, client, today - timedelta(days=365), today)
-            aid = None if args.target == "latest" else extract_id(args.target)
+            wanted = session_type(args.target)  # "ride threshold": the newest ride of that type
+            aid = None if wanted or args.target == "latest" else extract_id(args.target)
             early = aid and pool.submit(analyze, client, aid, args.ftp, args.weight)
             listed = fut.result()
             blocked = next((i for i, a in enumerate(listed) if not is_blocked(a)), len(listed))
             rides = [a for a in listed if not is_blocked(a)]
-            if not aid and not rides:
-                raise RuntimeError(f"No readable ride in the last 365 days ({blocked} blocked). {STRAVA_BLOCKED}")
-            r = early.result() if early else analyze(client, rides[0]["id"], args.ftp, args.weight)
+            pick = aid or next((a["id"] for a in rides if not wanted or session_type(a.get("name")) == wanted), None)
+            if not pick:
+                raise RuntimeError(f"No readable {wanted + ' ' if wanted else ''}ride in the last 365 days ({len(listed) - len(rides)} blocked). {STRAVA_BLOCKED}")
+            r = early.result() if early else analyze(client, pick, args.ftp, args.weight)
     a, m = r["activity"], r["metrics"]
     if any(w.startswith("heart_rate_stuck") for w in r["data_warnings"]):
         m.update(efficiency_factor=None, cardiac_drift=None, steady_drift=None)
@@ -510,7 +512,7 @@ def ride_data(args, today):
     return {"r": r, "a": a, "m": m, "day": day, "plan": plan, "covered": covered, "row": row, "kind": kind,
             "mismatch": mismatch, "reps": reps, "drift": drift, "how": how, "measured": measured,
             "signals": signals, "ready": ready, "eftp": eftp, "rides": rides, "blocked": blocked,
-            "newest_blocked": blocked and _day(listed[0]), "past": past, "past_reps": past_reps,
+            "newest_blocked": blocked and _day(listed[0]), "by_id": bool(aid), "past": past, "past_reps": past_reps,
             "rpe": args.rpe or a.get("rpe")}
 
 
@@ -573,8 +575,8 @@ def ride_sections(d):
     out.append(("Context", "\n".join(ctx) or "No wellness or fitness data."))
     if d["past"]:
         rpes = {v["date"]: f"{v['rpe']:.0f}" for v in reviews_of()}
-        out.append(("Similar past rides", table(("Date, start", "Ride", "NP", "IF", "TSS", "HR", "EF", "RPE", "Laps"), [
-            (x["start_date_local"][:16].replace("T", " "), (x.get("name") or "")[:32], x.get("icu_weighted_avg_watts"), f"{(x.get('icu_intensity') or 0) / 100:.2f}", x.get("icu_training_load"),
+        out.append(("Similar past rides", table(("ID", "Date, start", "Ride", "NP", "IF", "TSS", "HR", "EF", "RPE", "Laps"), [
+            (x["id"], x["start_date_local"][:16].replace("T", " "), (x.get("name") or "")[:32], x.get("icu_weighted_avg_watts"), f"{(x.get('icu_intensity') or 0) / 100:.2f}", x.get("icu_training_load"),
              x.get("average_heartrate"), f"{x.get('icu_efficiency_factor') or 0:.2f}", x.get("icu_rpe") or rpes.get(str(_day(x))),
              ", ".join((x.get("interval_summary") or [])[:6])) for x in d["past"]]) +
             (f"\n\nMain set on {_day(d['past'][0])}: {main_set_text(d['past_reps'], None, ftp)}" if d["past_reps"] else "")))
@@ -589,8 +591,9 @@ def cmd_ride(args, today):
     d = ride_data(args, today)
     a, m, plan, row = d["a"], d["m"], d["plan"], d["row"]
     print(f"# Ride brief: {a['id']}\n")
-    if d["blocked"] and args.target == "latest":
-        print(f"WARNING: the {d['blocked']} most recent ride(s) are not readable. The newest is from {d['newest_blocked']}. This brief is for the latest readable ride, {d['day']}: say so first. {STRAVA_BLOCKED}\n")
+    if d["blocked"] and not d["by_id"]:
+        kind = session_type(args.target)
+        print(f"WARNING: the {d['blocked']} most recent ride(s) are not readable. The newest is from {d['newest_blocked']}. This brief is for the latest readable {kind + ' ' if kind else ''}ride, {d['day']}: say so first. {STRAVA_BLOCKED}\n")
     for w in d["r"]["data_warnings"]:
         print(f"DATA WARNING: {w}")
     if not d["measured"]:
@@ -1092,7 +1095,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     ride = argparse.ArgumentParser(add_help=False)
-    ride.add_argument("target", nargs="?", default="latest", help="latest, activity ID or intervals.icu URL")
+    ride.add_argument("target", nargs="?", default="latest", help="latest, a session type (threshold, vo2max, ...), activity ID or intervals.icu URL")
     ride.add_argument("--rpe", type=int, choices=range(1, 11), metavar="1-10")
     ride.add_argument("--fit", help="local .fit file instead of intervals.icu")
     ride.add_argument("--ftp", type=int)

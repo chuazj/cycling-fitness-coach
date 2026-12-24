@@ -16,7 +16,7 @@ Steps 6 and 7 change FUTURE state, so neither acts silently. If zones are unvali
 
 ## Activity Analysis (API-First)
 
-**Step 1: Fetch.** `python3 scripts/coach.py ride <latest|ID|URL> [--rpe N]`. The brief holds the ride card, intervals against the plan target, readiness that morning, fitness, drift, similar past rides, the four adaptation signals, the proposed cascade, the next session and its fuel cue. FTP and weight default to the values stored with the ride.
+**Step 1: Fetch.** `python3 scripts/coach.py ride <latest|TYPE|ID|URL> [--rpe N]`. TYPE, such as `threshold`, takes the newest ride of that type. The brief holds the ride card, intervals against the plan target, readiness that morning, fitness, drift, similar past rides, the four adaptation signals, the proposed cascade, the next session and its fuel cue. FTP and weight default to the values stored with the ride.
 
 **Step 2: Data quality first.** Obey every `WARNING`, `DATA WARNING` and `ESTIMATED POWER` line before you interpret numbers.
 
