@@ -13,7 +13,7 @@ A **Claude Code skill**, not an application: intervals.icu ride analysis, readin
 ## Commands
 
 ```bash
-python3 -m unittest discover tests   # 727 tests across 9 files, ~0.1s, offline. Run before AND after any script change
+python3 -m unittest discover tests   # 728 tests across 9 files, ~0.1s, offline. Run before AND after any script change
 python3 scripts/coach.py today       # live smoke test, needs .env
 ```
 
@@ -69,7 +69,7 @@ tests/                    unittest suite, mock API responses in fixtures/
 - **One source per value.** Do not copy zones (`training_zones.md`), block templates (`block_templates.md`), adaptation trees (`weekly_adaptation.md`, `adaptation_rules.md`), taper (`race_taper.md`), overlays (`durability_strength.md`) or PMC formulas (`pmc_calculator.py`) into other files.
 - **`coach.py` mirrors thresholds:** `score_signals`, `cascade_text` and `day_intent_severity` follow `adaptation_rules.md`. `week_rules` follows `weekly_adaptation.md`. Change doc, code and `tests/test_coach.py` together. It reads fuel cues, the score guide and the audit log from their files, so edit only the file.
 - **New standing rule:** add a row to `rule_registry.md` and wire its workflow surface point in the same change.
-- **Wellness rule change:** update all five together: code (`wellness.py`, `readiness.py`), tests (`test_with_mocks.py`, `test_internal_helpers.py`), Fatigue Indicators (`training_zones.md`), `readiness_template.md`, and the Readiness signals table (`workflows/advise.md`).
+- **Wellness rule change:** update all five together: code (`wellness.py`, `readiness.py`), tests (`test_with_mocks.py`, `test_internal_helpers.py`), Fatigue Indicators (`training_zones.md`), `readiness_template.md`, and the "Gating?" table (`workflows/advise.md`, Mid-Week Check-In).
 - **Adaptation requires approval.** `plans/active_plan.md` is the only plan state. Propose changes to future sessions, then wait for a yes. `save-ride` records only the completed ride.
 
 ### Code
@@ -77,12 +77,12 @@ tests/                    unittest suite, mock API responses in fixtures/
 - **Null handling:** the API returns `None`, not absent keys. Use `or 0` only where 0 means missing (`moving_time`, `distance`, `elapsed_time`, `elevation_gain`). Use `is not None` where 0 is a real value (IF, TSS, `average_watts`, `average_heartrate`, `icu_joules`).
 - **Wellness keys:** raw records are camelCase (`restingHR`, `sleepSecs`, `spO2` with a capital O). `wellness_summary()` returns snake_case.
 - **NP, IF, TSS, CTL, ATL:** use the intervals.icu values first, compute only as a fallback. The local CTL/ATL constant is `1 - exp(-1/n)`, as on the site. Do not go back to `1/n`.
-- **FTP and weight:** pass `--use-athlete-profile`, not typed numbers. Valid ranges are 50-500 W and 30-200 kg. A missing value must prompt or stop, never fall back silently to 200 W / 70 kg.
+- **FTP and weight:** never invent them. `coach.py` takes them from intervals.icu. For `intervals_icu_api.py`, pass `--use-athlete-profile`. Without values, that script and `fit_ingest.py` use 200 W / 70 kg and print a warning. Valid ranges are 50-500 W and 30-200 kg.
 - **HTTP client:** keep the explicit `User-Agent` in `api_client.py`. Cloudflare blocks the urllib default (error 1010).
 - **Encoding:** write files and stdout as UTF-8. Never use `.encode("ascii", "replace")`.
 - **`.zwo`:** power is a fraction of FTP (0.0-2.0), duration is in seconds, the name tag is `<name>`, not `<n>`. A warm-up ramps up. In a cooldown, `power_low` is the start (higher) value.
 - **Wellness tests:** `wellness_summary()` leaves today out of the baseline. Give N+1 daily records to test an N-day rule, or the rule never fires.
-- **Dependencies:** standard library only, plus optional `fitparse` for `.fit` files. Do not add `requests` or other packages.
+- **Dependencies:** standard library only, plus optional `fitparse` for `.fit` files. Do not add `requests` or other packages. Keep Python 3.9 syntax: also run the tests with `/usr/bin/python3` (3.9).
 - **Test writes in a copy:** `save-ride`, `save-week` and `zwo` change the real vault, plan and Zwift folder. Copy the skill folder to scratch, and point `CYCLING_VAULT_PATH` and `ZWIFT_WORKOUT_DIR` at scratch folders.
 - **`coach.py zwo` input stays plain text:** Claude Code does not auto-approve shell commands with quoted JSON in them.
 - **Speed:** turns and loaded text cost the time, not the scripts. If a common request makes Claude open more files or run extra commands, add the missing fact to the `coach.py` brief.

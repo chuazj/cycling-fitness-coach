@@ -23,7 +23,8 @@ Not load-bearing during normal coaching workflows — workflows derive their beh
 ## FTP test detection
 
 - **Detection methods are a list, not a single string**: `detect_ftp_test()` returns `detection_methods` (list) — multiple detection heuristics can match simultaneously. Each detected method emits TWO fields: the **value** (`estimated_ftp_20min` / `estimated_ftp_ramp`, rounded watts) AND the **formula string** (`estimated_ftp_formula_20min` / `estimated_ftp_formula_ramp`, e.g. `"20min_avg × 0.95"`). The formulas are per-method (not a shared `estimated_ftp_formula`). Workflow `analyze.md` has the full schema.
-- **FTP test bounds**: 20-min heuristic triggers only when 80–150% of reference FTP (rejects anomalous data).
+- **FTP test bounds**: 20-min heuristic triggers only when 80–150% of reference FTP (rejects anomalous data). With no reference FTP, only a ride named as a test counts.
+- **No FTP on the ride**: `analyze()` returns `ftp_reference: None`, no IF or zones, and an `ftp_missing` warning. `coach.py` then shows `-` and scores no signal. It never assumes 200 W.
 
 ## Wellness / readiness internals
 

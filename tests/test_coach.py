@@ -13,7 +13,7 @@ import tempfile
 import unittest
 import urllib.error
 from datetime import date
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
@@ -196,6 +196,38 @@ class TestFitBrief(unittest.TestCase):
         self.assertIn("HR avg - max -", text)
         self.assertNotIn("Cardiac drift", text)
         self.assertIn("No plans/active_plan.md", text)
+
+
+class TestNoFtp(PlanCase):
+    """A ride with no FTP in intervals.icu: neither the brief nor the saved note may invent one."""
+
+    def test_brief_and_note(self):
+        ride = {"id": "i1", "name": "Threshold 2x15", "type": "Ride", "start_date_local": "2026-07-14T07:00:00", "moving_time": 3600,
+                "elapsed_time": 3600, "distance": 30000, "device_watts": True, "icu_average_watts": 150, "icu_weighted_avg_watts": 160,
+                "average_heartrate": 140, "max_heartrate": 160}
+        client = Mock(**{"get_activity.return_value": ride, "get_wellness.return_value": [], "get_power_curve.return_value": {},
+                         "get_intervals.return_value": [{"type": "WORK", "moving_time": 900, "elapsed_time": 900, "average_watts": w,
+                                                                           "average_heartrate": 150, "max_heartrate": 160} for w in (180, 178)],
+                         "get_streams.return_value": [{"type": "watts", "data": [150] * 3600}, {"type": "heartrate", "data": [140, 141] * 1800}]})
+        args = argparse.Namespace(fit=None, ftp=None, weight=None, rpe=7, target="i1", score=4, takeaway="Done", text=os.path.join(self.dir.name, "t.md"), force=False)
+        with open(args.text, "w", encoding="utf-8") as f:
+            f.write("**Went well:** pace")
+        with patch.object(coach, "make_client", return_value=client), patch.object(coach, "list_rides", return_value=[ride]), \
+                patch.object(coach, "readiness_check", return_value={}), patch.object(coach, "load_plan", return_value=self.plan), \
+                patch.dict(os.environ, {"CYCLING_VAULT_PATH": self.dir.name}), contextlib.redirect_stdout(io.StringIO()) as out:
+            coach.cmd_ride(args, date(2026, 7, 15))
+            coach.cmd_save_ride(args, date(2026, 7, 15))
+        text = out.getvalue()
+        for want in ("DATA WARNING: ftp_missing", "IF - · TSS -", "2 reps, 180/178W, fade", "FTP not set in intervals.icu", "RPE: 7, no IF", "no signal could be scored"):
+            self.assertIn(want, text)
+        folder = os.path.join(self.dir.name, "workout-reviews")
+        with open(os.path.join(folder, os.listdir(folder)[0]), encoding="utf-8") as f:
+            note = f.read()
+        self.assertRegex(note, r"(?m)^if:\s*(null)?$")
+        self.assertNotIn("Zone time", note)
+        # A named test still gets its estimate, an unnamed ride is not guessed to be one.
+        self.assertEqual(metrics.detect_ftp_test("FTP test", {"20min": 200}, 2400, None)["estimated_ftp_20min"], 190)
+        self.assertIsNone(metrics.detect_ftp_test("Morning loop", {"20min": 200}, 2400, None))
 
 
 class TestCascade(PlanCase):

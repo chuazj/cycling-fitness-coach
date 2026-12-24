@@ -200,14 +200,14 @@ def detect_ftp_test(name, peaks, moving_time, ftp_ref=200):
         result["likely_ftp_test"] = True
         result["detection_methods"].append("activity_name")
     p20 = peaks.get("20min")
-    # Only flag as FTP test if 20min power is within 80–150% of reference FTP
-    min_ftp_test_power = ftp_ref * 0.80
-    max_ftp_test_power = ftp_ref * 1.50  # reject anomalous data
+    # Only flag as FTP test if 20min power is within 80–150% of reference FTP (rejects
+    # anomalous data). With no reference FTP, only a ride named as a test counts.
+    plausible = p20 and (ftp_ref * 0.80 <= p20 <= ftp_ref * 1.50 if ftp_ref else by_name)
     # Skip 20min heuristic for known structured workout types
     WORKOUT_TYPE_KEYWORDS = ["recovery", "sweet spot", "sweetspot", "threshold", "vo2max", "vo2",
                               "endurance", "over-under", "over under", "tempo", "warm", "cool", "opener"]
     is_structured_workout = any(kw in name_lower for kw in WORKOUT_TYPE_KEYWORDS)
-    if p20 and min_ftp_test_power <= p20 <= max_ftp_test_power and 1800 <= moving_time <= 5400 and not is_structured_workout:
+    if plausible and 1800 <= moving_time <= 5400 and not is_structured_workout:
         result["likely_ftp_test"] = True
         if not by_name:
             result["detection_methods"].append("20min_effort_heuristic")

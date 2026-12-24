@@ -235,8 +235,11 @@ def analyze(client, activity_id, ftp=None, weight=None):
     # Fetch all data; collect fetch_warnings and fetch_errors
     a, intervals_data, streams, power_curve, fetch_warnings, fetch_errors = \
         _fetch_activity_data(client, activity_id)
-    ftp = ftp or a.get("icu_ftp") or 200
-    weight = weight or a.get("icu_weight") or 70.0
+    ftp = ftp or a.get("icu_ftp")
+    weight = weight or a.get("icu_weight")
+    if not ftp:
+        fetch_warnings.append("ftp_missing: intervals.icu has no FTP for this ride, so IF, zones and % FTP are missing. "
+                              "Ask for the FTP at that date and pass --ftp")
 
     watts = streams.get("watts", streams.get("power", []))
     hr = streams.get("heartrate", streams.get("heart_rate", []))

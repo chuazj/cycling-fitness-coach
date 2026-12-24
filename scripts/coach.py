@@ -277,8 +277,8 @@ def score_guide():
         return " · ".join(f"{n} = {text}" for n, text in re.findall(r"^\| ([1-5]) \| (.+?) \|", f.read(), re.M))
 
 
-def n0(x):
-    return f"{x:.0f}" if x else "-"
+def n0(x, digits=0):
+    return f"{x:.{digits}f}" if x else "-"
 
 
 def table(head, rows):
@@ -303,9 +303,9 @@ def main_set(laps):
 def main_set_text(reps, pct, ftp):
     """One line: rep powers, fade, HR change, and distance to the prescribed %FTP range."""
     w, hr = [l["average_watts"] for l in reps], [l["average_heartrate"] or 0 for l in reps]
-    out = (f"{len(w)} reps, {'/'.join(f'{x:.0f}' for x in w)}W ({sum(w) / len(w) / ftp * 100:.0f}% FTP), "
+    out = (f"{len(w)} reps, {'/'.join(f'{x:.0f}' for x in w)}W" + (f" ({sum(w) / len(w) / ftp * 100:.0f}% FTP)" if ftp else "") + ", "
            f"fade {(w[0] - w[-1]) / w[0] * 100:.1f}%, HR {n0(hr[0])} to {n0(hr[-1])}")
-    if pct:
+    if pct and ftp:
         off = off_target(w, pct, ftp)
         out += (f". Target {pct[0]}-{pct[1]}% = {pct[0] / 100 * ftp:.0f}-{pct[1] / 100 * ftp:.0f}W: "
                 + ", ".join("on target" if not o else f"{o:+.1f}%" for o in off) + f". Within 3%: {sum(abs(o) <= 3 for o in off)}/{len(off)}")
@@ -493,7 +493,7 @@ def ride_data(args, today):
     measured = a["power_data_quality"] == "measured"
     tss, if_, zones = m.get("tss"), m.get("intensity_factor"), m.get("zone_percent")
     z4_min = sum(v for k, v in (m.get("zone_seconds") or {}).items() if k[1:2].isdigit() and int(k[1]) >= 4) / 60
-    if not measured:
+    if not measured or not (tss or zones):
         signals = []
     elif row and not row["rest"] and not mismatch:
         signals = score_signals(kind, tss, if_, zones, drift, row["tss"], row["minutes"])
@@ -519,7 +519,7 @@ def ride_card(d, takeaway=None):
         pause += " (lap times include the stops)"
     out = [f"- **{a['name']}** ({a['context']}) {d['day']:%a %d %b %Y} {a['start_date_local'][11:16]} · {a['moving_time_fmt']}{pause} · {a['distance_km']:.1f}km · {a['elevation_gain']:.0f}m"]
     if d["measured"]:
-        out.append(f"- **Load:** NP {m.get('normalized_power') or 0:.0f}W · IF {m.get('intensity_factor') or 0:.2f} · TSS {m.get('tss') or 0:.0f} · VI {m.get('variability_index') or 0:.2f}" + (f" · EF {m['efficiency_factor']:.2f}" if m.get("efficiency_factor") else ""))
+        out.append(f"- **Load:** NP {m.get('normalized_power') or 0:.0f}W · IF {n0(m.get('intensity_factor'), 2)} · TSS {n0(m.get('tss'))} · VI {m.get('variability_index') or 0:.2f}" + (f" · EF {m['efficiency_factor']:.2f}" if m.get("efficiency_factor") else ""))
         if z:
             out.append("- **Zone time:** " + " · ".join(f"Z{k} {v:.0f}%" for k, v in sorted(z.items()) if v >= 0.5))
     out.append(f"- **Effort:** HR avg {n0(a['average_heartrate'])} max {n0(a['max_heartrate'])} · cadence {n0(a['average_cadence'])}rpm · RPE {d['rpe'] or 'not given'}")
@@ -537,7 +537,7 @@ def ride_sections(d):
         rep_ids = {l["lap_index"] for l in d["reps"]} if d["kind"] in INTERVAL_TYPES else set()
         shown = r["laps"] if len(r["laps"]) <= 14 else [l for l in r["laps"] if l["lap_index"] in rep_ids]
         rows = [(("★" if l["lap_index"] in rep_ids else "") + str(l["lap_index"] + 1), fmt_time(l["moving_time"]),
-                 f"{l['average_watts'] or 0:.0f}W", f"{(l['average_watts'] or 0) / ftp * 100:.0f}%",
+                 f"{l['average_watts'] or 0:.0f}W", f"{(l['average_watts'] or 0) / ftp * 100:.0f}%" if ftp else None,
                  f"{n0(l['average_heartrate'])}/{n0(l['max_heartrate'])}", n0(l["average_cadence"])) for l in shown]
         mine = next((x for x in d["rides"] if x["id"] == a["id"]), {})
         body = table(("Lap", "Time", "Power", "%FTP", "HR avg/max", "Cad"), rows) if rows else f"{len(r['laps'])} laps, no structured set: {', '.join(mine.get('interval_summary') or [])}"
@@ -606,17 +606,20 @@ def cmd_ride(args, today):
     if d["covered"] and worst and worst != "green":
         print(f"\n## Proposed cascade ({worst} {way}shoot): ask yes / no / modify before any plan edit")
         print("\n".join(cascade_text(plan, d["day"], worst, way)))
+    elif d["covered"] and not worst:
+        print("Cascade: no signal could be scored, so none is proposed.")
     elif d["covered"]:
         print("Cascade: all signals green, none needed. Upside rule needs 2+ consecutive sessions at or above target.")
     nxt = next((r for r in plan["rows"] if r["date"] and r["date"] > d["day"] and not r["rest"]), None) if d["covered"] else None
     if nxt:
         print(f"Next planned: {nxt['date']:%a %d %b} {nxt['session']} ({nxt['interval']}). Fuel: {fuel_cue(nxt['minutes'] or 60, nxt['type'])}")
     print("\n## Checks\n- " + ftp_line(plan, d["r"]["ftp_reference"], d["eftp"], d["day"]))
-    print(f"- RPE: {rpe_check(d['rpe'], m.get('intensity_factor')) or 'not given, ask for it (1-10)'}")
+    no_if = d["rpe"] and f"{d['rpe']}, no IF to compare it with"
+    print(f"- RPE: {rpe_check(d['rpe'], m.get('intensity_factor')) or no_if or 'not given, ask for it (1-10)'}")
     t = m.get("ftp_test") or {}
     est = t.get("estimated_ftp_ramp") or t.get("estimated_ftp_20min") or 0
     # Unnamed rides count as a test only near FTP: the detector's own floor is 80% of FTP.
-    if t.get("likely_ftp_test") and ("activity_name" in t["detection_methods"] or est >= 0.95 * d["r"]["ftp_reference"]):
+    if t.get("likely_ftp_test") and ("activity_name" in t["detection_methods"] or est >= 0.95 * (d["r"]["ftp_reference"] or 0)):
         print(f"- FTP TEST DETECTED ({', '.join(t['detection_methods'])}): estimate {est}W. FTP CHANGE GATE: follow workflows/analyze.md, change nothing before the athlete confirms.")
     if a["context"] == "outdoor":
         print("- Outdoor: VI 1.05-1.20 is normal, city traffic 1.30-1.70. Judge pacing leniently.")
@@ -691,8 +694,8 @@ def record_in_plan(d, args):
         new = f"| {d['day']:%a %d %b} | {d['a']['name'].replace('|', '/')} (unplanned) | {d['a']['moving_time'] / 60:.0f}min | - | {m.get('tss') or 0:.0f} | - | completed |"
         text = text.replace(last, f"{last}\n{new}", 1)
     w = [f"{l['average_watts']:.0f}" for l in d["reps"]] if d["kind"] in INTERVAL_TYPES else []
-    line = (f"- **{d['day']:%a} ({tag})**: " + (f"{'/'.join(w)}W, " if w else "") + f"NP {m.get('normalized_power') or 0:.0f}W, IF {m.get('intensity_factor') or 0:.2f}, "
-            f"TSS {m.get('tss') or 0:.0f}" + (f", drift {d['drift']:.1f}%" if d["drift"] is not None else "") + f". {args.score}/5." + (f" RPE {d['rpe']}." if d["rpe"] else ""))
+    line = (f"- **{d['day']:%a} ({tag})**: " + (f"{'/'.join(w)}W, " if w else "") + f"NP {m.get('normalized_power') or 0:.0f}W, IF {n0(m.get('intensity_factor'), 2)}, "
+            f"TSS {n0(m.get('tss'))}" + (f", drift {d['drift']:.1f}%" if d["drift"] is not None else "") + f". {args.score}/5." + (f" RPE {d['rpe']}." if d["rpe"] else ""))
     head = re.search(r"^## Current Week Schedule.*\n(?:(?!^## ).*\n?)*", text, re.M)
     if head:
         block = head.group().rstrip("\n")
