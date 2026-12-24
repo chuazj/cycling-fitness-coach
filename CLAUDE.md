@@ -9,6 +9,7 @@ A **Claude Code skill**, not an application: intervals.icu ride analysis, readin
 - **Source:** `~/OneDrive/code/claude_skill/Personal/cycling-fitness-coach/`, branch `master`, origin `github.com/chuazj/cycling-fitness-coach`.
 - **Push:** HTTPS through `gh`, no SSH key. If `gh auth status` shows logged out, ask the user to run `gh auth login`.
 - **Deploy:** only the user, with `/skill-ship cycling-fitness-coach`. Never edit or copy files into `~/.claude/skills/cycling-fitness-coach/`.
+- **Deployed copy:** `.ship.json` keeps personal data out of it. Its `plans/` and `.env` are links to this folder, so there is only one plan. skill-ship reports the `.env` link as a leak: keep it.
 
 ## Commands
 

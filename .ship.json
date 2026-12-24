@@ -1,0 +1,4 @@
+{
+  "exclude": ["/plans", "/output*.json", "/wellness*.json", "/readiness*.json", "/rpe_trend*.json", "/summary*.json", "/trend*.json", "/prediction_report*.json"],
+  "test": "python3 -m unittest discover tests && /usr/bin/python3 -m unittest discover tests"
+}
