@@ -82,6 +82,10 @@ tests/                    unittest suite, mock API responses in fixtures/
 - **Encoding:** write files and stdout as UTF-8. Never use `.encode("ascii", "replace")`.
 - **`.zwo`:** power is a fraction of FTP (0.0-2.0), duration is in seconds, the name tag is `<name>`, not `<n>`. A warm-up ramps up. In a cooldown, `power_low` is the start (higher) value.
 - **Wellness tests:** `wellness_summary()` leaves today out of the baseline. Give N+1 daily records to test an N-day rule, or the rule never fires.
+- **Dependencies:** standard library only, plus optional `fitparse` for `.fit` files. Do not add `requests` or other packages.
+- **Test writes in a copy:** `save-ride`, `save-week` and `zwo` change the real vault, plan and Zwift folder. Copy the skill folder to scratch, and point `CYCLING_VAULT_PATH` and `ZWIFT_WORKOUT_DIR` at scratch folders.
+- **`coach.py zwo` input stays plain text:** Claude Code does not auto-approve shell commands with quoted JSON in them.
+- **Speed:** turns and loaded text cost the time, not the scripts. If a common request makes Claude open more files or run extra commands, add the missing fact to the `coach.py` brief.
 
 ## Eval harness limitations
 
