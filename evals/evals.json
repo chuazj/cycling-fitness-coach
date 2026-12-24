@@ -38,11 +38,11 @@
     },
     {
       "id": 4,
-      "prompt": "I just did a 20-minute FTP test, here's the link: https://intervals.icu/activities/i126468500",
-      "expected_output": "Detects FTP test via ftp_test field, calculates new FTP (20min avg x 0.95), compares to current FTP, recommends zone updates if change > 3%",
+      "prompt": "I just did a 20-minute FTP test, here's the link: https://intervals.icu/activities/i126468486",
+      "expected_output": "Detects FTP test via the FTP TEST DETECTED line of the coach.py brief, calculates new FTP (20min avg x 0.95), compares to current FTP, recommends zone updates if change > 3%",
       "files": [],
       "expectations": [
-        "Detects FTP test via ftp_test field in script output",
+        "Detects FTP test via the FTP TEST DETECTED line in the coach.py brief",
         "Calculates estimated new FTP as 20min average x 0.95",
         "Compares new FTP to current FTP value",
         "Recommends zone update if change exceeds 3%"
@@ -51,10 +51,10 @@
     {
       "id": 5,
       "prompt": "How did my outdoor ride go? https://intervals.icu/activities/i126468510",
-      "expected_output": "Checks data_warnings for estimated power, caveats all power-based analysis, focuses feedback on HR, RPE, duration, and cadence instead",
+      "expected_output": "Checks the ESTIMATED POWER line of the coach.py brief, caveats all power-based analysis, focuses feedback on HR, RPE, duration, and cadence instead",
       "files": [],
       "expectations": [
-        "Checks data_warnings array in script output",
+        "Checks the DATA WARNING and ESTIMATED POWER lines in the coach.py brief",
         "Caveats or disclaims power-based metrics if power is estimated",
         "Shifts analysis focus to HR, RPE, duration, or cadence"
       ]
