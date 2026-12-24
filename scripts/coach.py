@@ -474,6 +474,11 @@ def ride_data(args, today):
         m.update(efficiency_factor=None, cardiac_drift=None, steady_drift=None)
         for x in (a, *r["laps"]):
             x["average_heartrate"] = x["max_heartrate"] = None
+    measured = a["power_data_quality"] == "measured"
+    if not measured:  # estimated watts: keep only the load that intervals.icu gives the ride
+        r["metrics"] = m = {"tss": m.get("tss")}
+        for x in r["laps"]:
+            x["average_watts"] = None
     day = _iso(a["start_date_local"]) or today
     plan = load_plan(today=today)
     covered = bool(plan and plan["start"] and plan["end"] and plan["start"] <= day <= plan["end"])
@@ -490,7 +495,6 @@ def ride_data(args, today):
     mismatch = bool(row and named and named != row["type"])
     reps = main_set(r["laps"])
     drift, how = best_drift(kind, reps, m)
-    measured = a["power_data_quality"] == "measured"
     tss, if_, zones = m.get("tss"), m.get("intensity_factor"), m.get("zone_percent")
     z4_min = sum(v for k, v in (m.get("zone_seconds") or {}).items() if k[1:2].isdigit() and int(k[1]) >= 4) / 60
     if not measured or not (tss or zones):
@@ -694,7 +698,7 @@ def record_in_plan(d, args):
         new = f"| {d['day']:%a %d %b} | {d['a']['name'].replace('|', '/')} (unplanned) | {d['a']['moving_time'] / 60:.0f}min | - | {m.get('tss') or 0:.0f} | - | completed |"
         text = text.replace(last, f"{last}\n{new}", 1)
     w = [f"{l['average_watts']:.0f}" for l in d["reps"]] if d["kind"] in INTERVAL_TYPES else []
-    line = (f"- **{d['day']:%a} ({tag})**: " + (f"{'/'.join(w)}W, " if w else "") + f"NP {m.get('normalized_power') or 0:.0f}W, IF {n0(m.get('intensity_factor'), 2)}, "
+    line = (f"- **{d['day']:%a} ({tag})**: " + (f"{'/'.join(w)}W, " if w else "") + (f"NP {m.get('normalized_power') or 0:.0f}W, IF {n0(m.get('intensity_factor'), 2)}, " if d["measured"] else "no power meter, ") +
             f"TSS {n0(m.get('tss'))}" + (f", drift {d['drift']:.1f}%" if d["drift"] is not None else "") + f". {args.score}/5." + (f" RPE {d['rpe']}." if d["rpe"] else ""))
     head = re.search(r"^## Current Week Schedule.*\n(?:(?!^## ).*\n?)*", text, re.M)
     if head:

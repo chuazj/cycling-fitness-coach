@@ -114,6 +114,7 @@ If the API is unavailable, ask for screenshots or pasted stats.
 - **Not readable (Strava)**: see the fallback in Step 2. A retry does not help.
 - **Rate limited (429) / Server error (5xx)**: the client retries 3 times with backoff. If it still fails, wait a few minutes.
 - **Network/timeout**: check the connection and retry once, then use manual data entry.
+- **HTTP 403 `Access denied`**: the ride belongs to another athlete. Ask for a link to the athlete's own ride.
 - **HTTP 403 `error code: 1010`**: Cloudflare rejected the client name. The scripts send `cycling-fitness-coach/1.0`. Check that no code path bypasses `api_client.py`.
 - **Empty/missing data**: say what is missing and analyse what is there.
 

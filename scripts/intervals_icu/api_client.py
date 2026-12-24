@@ -37,7 +37,11 @@ class _Response:
 
     def raise_for_status(self):
         if self.status_code >= 400:
-            raise RuntimeError(f"HTTP {self.status_code}: {self.text[:200]}")
+            try:  # the JSON body of a 403 also holds the profile of the ride owner
+                reason = self.json()["error"]
+            except (ValueError, KeyError, TypeError):
+                reason = self.text[:200]
+            raise RuntimeError(f"HTTP {self.status_code}: {reason}")
 
 
 class _Session:

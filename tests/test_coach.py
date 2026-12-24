@@ -198,13 +198,13 @@ class TestFitBrief(unittest.TestCase):
         self.assertIn("No plans/active_plan.md", text)
 
 
-class TestNoFtp(PlanCase):
-    """A ride with no FTP in intervals.icu: neither the brief nor the saved note may invent one."""
+class TestIncompleteRide(PlanCase):
+    """The brief, the saved note and the plan line must not show numbers that the ride cannot support."""
 
-    def test_brief_and_note(self):
+    def brief_and_note(self, **changes):
         ride = {"id": "i1", "name": "Threshold 2x15", "type": "Ride", "start_date_local": "2026-07-14T07:00:00", "moving_time": 3600,
                 "elapsed_time": 3600, "distance": 30000, "device_watts": True, "icu_average_watts": 150, "icu_weighted_avg_watts": 160,
-                "average_heartrate": 140, "max_heartrate": 160}
+                "average_heartrate": 140, "max_heartrate": 160, **changes}
         client = Mock(**{"get_activity.return_value": ride, "get_wellness.return_value": [], "get_power_curve.return_value": {},
                          "get_intervals.return_value": [{"type": "WORK", "moving_time": 900, "elapsed_time": 900, "average_watts": w,
                                                                            "average_heartrate": 150, "max_heartrate": 160} for w in (180, 178)],
@@ -217,17 +217,28 @@ class TestNoFtp(PlanCase):
                 patch.dict(os.environ, {"CYCLING_VAULT_PATH": self.dir.name}), contextlib.redirect_stdout(io.StringIO()) as out:
             coach.cmd_ride(args, date(2026, 7, 15))
             coach.cmd_save_ride(args, date(2026, 7, 15))
-        text = out.getvalue()
-        for want in ("DATA WARNING: ftp_missing", "IF - · TSS -", "2 reps, 180/178W, fade", "FTP not set in intervals.icu", "RPE: 7, no IF", "no signal could be scored"):
-            self.assertIn(want, text)
         folder = os.path.join(self.dir.name, "workout-reviews")
         with open(os.path.join(folder, os.listdir(folder)[0]), encoding="utf-8") as f:
-            note = f.read()
+            return out.getvalue(), f.read()
+
+    def test_no_ftp(self):
+        text, note = self.brief_and_note()
+        for want in ("DATA WARNING: ftp_missing", "IF - · TSS -", "2 reps, 180/178W, fade", "FTP not set in intervals.icu", "RPE: 7, no IF", "no signal could be scored"):
+            self.assertIn(want, text)
         self.assertRegex(note, r"(?m)^if:\s*(null)?$")
         self.assertNotIn("Zone time", note)
         # A named test still gets its estimate, an unnamed ride is not guessed to be one.
         self.assertEqual(metrics.detect_ftp_test("FTP test", {"20min": 200}, 2400, None)["estimated_ftp_20min"], 190)
         self.assertIsNone(metrics.detect_ftp_test("Morning loop", {"20min": 200}, 2400, None))
+
+    def test_estimated_power(self):
+        text, note = self.brief_and_note(name="FTP test 2x15", device_watts=False, icu_ftp=188, icu_intensity=85, icu_training_load=70)
+        for want in ("ESTIMATED POWER", "RPE: 7, no IF", "no signal could be scored", "**: no power meter, TSS 70. 4/5. RPE 7."):
+            self.assertIn(want, text)
+        for hidden in ("Cardiac drift", "Durability", "drift", "FTP TEST", "180/178", "NP 160W"):
+            self.assertNotIn(hidden, text + note)
+        self.assertRegex(note, r"(?m)^tss: 70$")
+        self.assertRegex(note, r"(?m)^if:\s*(null)?$")
 
 
 class TestCascade(PlanCase):
@@ -297,7 +308,7 @@ class TestNotes(PlanCase):
         self.addCleanup(env.stop)
 
     def ride(self, day, row, name="Zwift - AdHoc - Threshold 3x10"):
-        return {"day": day, "plan": self.plan, "row": row, "mismatch": False, "signals": [], "reps": [], "kind": "threshold",
+        return {"day": day, "plan": self.plan, "row": row, "mismatch": False, "measured": True, "signals": [], "reps": [], "kind": "threshold",
                 "drift": 3.0, "rpe": 7, "a": {"name": name, "moving_time": 3600},
                 "m": {"normalized_power": 180, "intensity_factor": 0.9, "tss": 70}}
 
@@ -428,6 +439,14 @@ class TestHttpClient(unittest.TestCase):
     def test_strava_stub(self):
         self.assertTrue(api_client.is_blocked({"id": "1", "_note": "STRAVA activities are not available"}))
         self.assertFalse(api_client.is_blocked({"id": "i1", "_note": None}))
+
+    def test_error_shows_the_reason_only(self):
+        # The body of a 403 holds the profile of the ride owner. Cloudflare answers in plain text.
+        for body, want in ((b'{"status":403,"error":"Access denied","athlete":{"name":"Someone Else"}}', "HTTP 403: Access denied"),
+                           (b"error code: 1010", "HTTP 403: error code: 1010")):
+            with self.assertRaises(RuntimeError) as ctx:
+                api_client._Response(403, body, {}).raise_for_status()
+            self.assertEqual(str(ctx.exception), want)
 
 
 if __name__ == "__main__":

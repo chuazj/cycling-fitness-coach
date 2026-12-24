@@ -14,7 +14,7 @@ A **Claude Code skill**, not an application: intervals.icu ride analysis, readin
 ## Commands
 
 ```bash
-python3 -m unittest discover tests   # 728 tests across 9 files, ~0.1s, offline. Run before AND after any script change
+python3 -m unittest discover tests   # 730 tests across 9 files, ~0.1s, offline. Run before AND after any script change
 python3 scripts/coach.py today       # live smoke test, needs .env
 ```
 

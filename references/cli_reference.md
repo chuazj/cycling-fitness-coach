@@ -4,7 +4,7 @@ Command examples for every script in the skill. Workflows generally embed the sp
 
 **Dependencies:** Python 3.9+, standard library only. The `.fit` ingest parse layer (`scripts/fit_ingest.py`) needs `fitparse` (see `references/setup.md`). Use `python3` on macOS/Linux and `python` on Windows.
 
-**Tests:** `python -m unittest discover tests -v` (728 tests across 9 files, runs in ~0.1s — run before AND after any script change).
+**Tests:** `python -m unittest discover tests -v` (730 tests across 9 files, runs in ~0.1s — run before AND after any script change).
 
 ## Coach (front door for all workflows)
 ```bash
